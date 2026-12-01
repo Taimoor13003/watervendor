@@ -86,7 +86,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         FROM orders o
         LEFT JOIN customer c ON c.customerid = o.customerid
         ${whereClause}
-        ORDER BY o.orderdate DESC
+        ORDER BY o.orderdate DESC NULLS LAST, o.orderid DESC, o.id DESC
         LIMIT ${limitNumber}
         OFFSET ${offset}
       `;
