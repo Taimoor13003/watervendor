@@ -29,14 +29,13 @@ import Icon from 'src/@core/components/icon';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import axios from 'axios';
-import moment from 'moment';
 import toast from 'react-hot-toast';
 
 import CustomInput from './DatePicker/CustomInput';
 import DialougeComponent from './DialougeComponent';
 import QuickSearchToolbar from 'src/views/table/data-grid/QuickSearchToolbar';
 import { toCalendarDateString } from 'src/lib/calendar-date';
-import { DISPLAY_DATE_FORMAT } from 'src/lib/display-date'
+import { DISPLAY_DATE_FORMAT, formatDisplayDate } from 'src/lib/display-date'
 import { authHeaders } from 'src/lib/api-client'
 
 type SortType = 'asc' | 'desc' | undefined | null;
@@ -212,7 +211,7 @@ const OrderTableServerSide = () => {
       field: 'orderdate',
       renderCell: (params: GridRenderCellParams) => (
         <Typography variant='body1' sx={{ color: 'text.primary' }}>
-          {moment(params.row.orderdate).format('DD-MM-YYYY')}
+          {formatDisplayDate(params.row.orderdate)}
         </Typography>
       )
     },

@@ -32,6 +32,24 @@ export const toCalendarDateString = (value: unknown): string | null => {
   return null
 }
 
+/** Browser side: a stored day ("2026-12-14" or "2026-12-14T00:00:00.000Z") as
+ *  that same day at LOCAL midnight, for date pickers and date-fns formatting.
+ *  `new Date(stored)` reads the value as UTC midnight, which a computer set to a
+ *  time zone west of UTC shows as the previous day (14th became 13th). */
+export const fromCalendarDate = (value: unknown): Date | null => {
+  if (value === null || value === undefined || value === '') return null
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value
+
+  if (typeof value === 'string') {
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value)
+    if (match) return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  }
+
+  const date = new Date(value as string)
+
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
 /** Server side: "yyyy-MM-dd" becomes midnight of that day; anything else is
  *  parsed as before so older clients keep working. Returns null when invalid. */
 export const parseCalendarDate = (value: unknown): Date | null => {

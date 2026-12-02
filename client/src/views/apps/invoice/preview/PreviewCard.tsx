@@ -15,6 +15,7 @@ import TableContainer from '@mui/material/TableContainer'
 import TableCell from '@mui/material/TableCell'
 import { format } from 'date-fns'
 import Image from 'next/image'
+import { formatDisplayDate } from 'src/lib/display-date'
 import { SingleInvoiceType } from 'src/types/apps/invoiceTypes'
 
 interface PreviewCardProps {
@@ -50,9 +51,7 @@ const PreviewCard: React.FC<PreviewCardProps> = ({ data, invoiceNumber = '—' }
 
   const formatDate = (dateString: string) => {
     if (!dateString) return 'N/A'
-    const date = new Date(dateString)
-
-    return format(date, 'dd/MM/yyyy')
+    return formatDisplayDate(dateString, 'N/A')
   }
   const currentDate = format(new Date(), 'EEEE, dd MMMM, yyyy')
 

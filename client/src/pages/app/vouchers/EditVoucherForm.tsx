@@ -21,7 +21,7 @@ import { useForm, Controller } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import { useRouter } from 'next/router'
 import { vouchertypes } from 'src/constant'
-import { toCalendarDateString } from 'src/lib/calendar-date'
+import { fromCalendarDate, toCalendarDateString } from 'src/lib/calendar-date'
 import { firebaseAuth } from 'src/services/firebase.service'
 
 type Voucher = {
@@ -91,7 +91,7 @@ const EditVoucherForm = ({ vouchers, vouchertrans }: VoucherProps) => {
       vouchertype: voucher.vouchertype ?? 0,
       voucherno: voucher.voucherno ?? 0,
       voucheramount: voucher.voucheramount ?? 0,
-      voucherDate: voucher.voucherdate ? new Date(voucher.voucherdate) : null,
+      voucherDate: fromCalendarDate(voucher.voucherdate),
       accountcode: voucherTransaction.accountcode ?? '',
       chqno: voucherTransaction.chqno ?? '',
       debitamount: voucherTransaction.debitamount ?? 0,
@@ -130,7 +130,7 @@ const EditVoucherForm = ({ vouchers, vouchertrans }: VoucherProps) => {
       vouchertype: voucher.vouchertype ?? 0,
       voucherno: voucher.voucherno ?? 0,
       voucheramount: voucher.voucheramount ?? 0,
-      voucherDate: voucher.voucherdate ? new Date(voucher.voucherdate) : null,
+      voucherDate: fromCalendarDate(voucher.voucherdate),
       accountcode: voucherTransaction.accountcode ?? '',
       chqno: voucherTransaction.chqno ?? '',
       debitamount: voucherTransaction.debitamount ?? 0,
@@ -278,7 +278,7 @@ const EditVoucherForm = ({ vouchers, vouchertrans }: VoucherProps) => {
                 control={control}
                 render={({ field }) => (
                   <DatePicker
-                    selected={field.value ? new Date(field.value) : null}
+                    selected={fromCalendarDate(field.value)}
                     onChange={date => field.onChange(date)}
                     placeholderText='Select Voucher Date'
                     dateFormat='yyyy-MM-dd'

@@ -5,6 +5,7 @@ import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
 import { DataGrid, GridColDef, GridRenderCellParams } from '@mui/x-data-grid';
+import { formatDisplayDate } from 'src/lib/display-date'
 import DatePickerWrapper from 'src/@core/styles/libs/react-datepicker';
 
 interface GeneralJournalReportProps {
@@ -62,7 +63,7 @@ const GeneralJournalReport: React.FC<GeneralJournalReportProps> = ({ data }) => 
       headerName: 'Voucher Date',
       renderCell: (params: GridRenderCellParams) => (
         <Typography variant="body2" sx={{ color: 'text.primary' }}>
-          {new Date(params.row.voucherdate).toLocaleDateString()}
+          {formatDisplayDate(params.row.voucherdate)}
         </Typography>
       ),
     },

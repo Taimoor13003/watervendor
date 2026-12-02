@@ -17,6 +17,7 @@ import Typography from '@mui/material/Typography'
 
 import CustomTextField from 'src/@core/components/mui/text-field'
 import DatePickerWrapper from 'src/@core/styles/libs/react-datepicker'
+import { fromCalendarDate } from 'src/lib/calendar-date'
 import { authHeaders } from 'src/lib/api-client'
 
 type ReportRow = {
@@ -56,9 +57,9 @@ const QUICK_RANGES: Array<{ label: string; from: (today: Date) => Date }> = [
 
 const formatDate = (value?: string | null) => {
   if (!value) return ''
-  const date = new Date(value)
+  const date = fromCalendarDate(value)
 
-  return Number.isNaN(date.getTime()) ? '' : format(date, 'dd MMM yyyy')
+  return date ? format(date, 'dd MMM yyyy') : ''
 }
 
 const OrdersReport = () => {

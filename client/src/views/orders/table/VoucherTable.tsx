@@ -11,7 +11,8 @@ import { useRouter } from 'next/router';
 import DatePickerWrapper from 'src/@core/styles/libs/react-datepicker';
 import DialougeComponent from './DialougeComponent';
 import QuickSearchToolbar from 'src/views/table/data-grid/QuickSearchToolbar';
-import moment from 'moment';
+import { fromCalendarDate } from 'src/lib/calendar-date';
+import { formatDisplayDate } from 'src/lib/display-date';
 import axios from 'axios';
 
 const VoucherTable = () => {
@@ -83,10 +84,10 @@ const VoucherTable = () => {
       minWidth: 120,
       headerName: 'Voucher Date',
       field: 'voucherdate',
-      valueGetter: (params) => new Date(params.row.voucherdate), // Convert ISO string to Date object
+      valueGetter: (params) => fromCalendarDate(params.row.voucherdate),
       renderCell: (params: GridRenderCellParams) => (
         <Typography variant='body2' sx={{ color: 'text.primary' }}>
-          {moment(params.row.voucherdate).format('DD-MM-YYYY')}
+          {formatDisplayDate(params.row.voucherdate)}
         </Typography>
       ),
     },

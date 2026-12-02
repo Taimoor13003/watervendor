@@ -19,6 +19,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { useRouter } from 'next/router';
 import OrderPaymentStatus from 'src/views/orders/OrderPaymentStatus';
 import CustomTextField from 'src/@core/components/mui/text-field';
+import { fromCalendarDate, toCalendarDateString } from 'src/lib/calendar-date';
 
 type Order = {
   orderid: number;
@@ -123,15 +124,15 @@ const OrderEditForm = ({ data, paymentmode, orderdetails }: OrderEditFormProps) 
       orderstatus: formData.orderstatus,
       deliveryaddress: formData.deliveryaddress,
       deliverynotes: formData.deliverynotes,
-      orderdate: formData.orderdate || null,
+      orderdate: toCalendarDateString(formData.orderdate),
       invoiceno: toNumberOrNull(formData.invoiceno),
-      invoicedate: formData.invoicedate || null,
+      invoicedate: toCalendarDateString(formData.invoicedate),
       telephone: formData.telephone || '',
       orderqty: toNumberOrNull(formData.orderqty),
-      deliverydate: formData.deliverydate || null,
+      deliverydate: toCalendarDateString(formData.deliverydate),
       productid: toNumberOrNull(formData.productid),
       returnqty: toNumberOrNull(formData.returnqty),
-      bottlereturndate: formData.bottlereturndate || null,
+      bottlereturndate: toCalendarDateString(formData.bottlereturndate),
     };
 
     try {
@@ -252,7 +253,7 @@ const OrderEditForm = ({ data, paymentmode, orderdetails }: OrderEditFormProps) 
                 rules={{ required: 'Order date is required' }}
                 render={({ field }) => (
                   <DatePicker
-                    selected={field.value ? new Date(field.value as any) : null}
+                    selected={fromCalendarDate(field.value)}
                     onChange={(date) => field.onChange(date)}
                     placeholderText="Select Order Date"
                     customInput={
@@ -377,7 +378,7 @@ const OrderEditForm = ({ data, paymentmode, orderdetails }: OrderEditFormProps) 
                 control={control}
                 render={({ field }) => (
                   <DatePicker
-                    selected={field.value ? new Date(field.value as any) : null}
+                    selected={fromCalendarDate(field.value)}
                     onChange={(date) => field.onChange(date)}
                     placeholderText="Select Bottles Return Date"
                     customInput={
@@ -399,7 +400,7 @@ const OrderEditForm = ({ data, paymentmode, orderdetails }: OrderEditFormProps) 
                 control={control}
                 render={({ field }) => (
                   <DatePicker
-                    selected={field.value ? new Date(field.value as any) : null}
+                    selected={fromCalendarDate(field.value)}
                     onChange={(date) => field.onChange(date)}
                     placeholderText="Select Delivery Date"
                     customInput={
@@ -473,7 +474,7 @@ const OrderEditForm = ({ data, paymentmode, orderdetails }: OrderEditFormProps) 
                 control={control}
                 render={({ field }) => (
                   <DatePicker
-                    selected={field.value ? new Date(field.value as any) : null}
+                    selected={fromCalendarDate(field.value)}
                     onChange={(date) => field.onChange(date)}
                     placeholderText="Select Invoice Date"
                     customInput={

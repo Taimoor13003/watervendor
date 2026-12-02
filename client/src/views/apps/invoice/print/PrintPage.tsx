@@ -16,6 +16,7 @@ import TableRow from '@mui/material/TableRow'
 import TableCell from '@mui/material/TableCell'
 import { styled } from '@mui/material/styles'
 import { GlobalStyles } from '@mui/material'
+import { formatDisplayDate } from 'src/lib/display-date'
 import { firebaseAuth } from 'src/services/firebase.service'
 
 const MUITableCell = styled(TableCell)(({ theme }) => ({
@@ -268,7 +269,7 @@ const PrintPage: React.FC = () => {
 
   const fmt = (d: string) => {
     try {
-      return format(new Date(d), 'dd/MM/yyyy')
+      return formatDisplayDate(d, '—')
     } catch {
       return '—'
     }
