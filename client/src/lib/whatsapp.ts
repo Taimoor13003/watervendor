@@ -44,6 +44,27 @@ export const openWhatsAppChat = (number: string, message: string) => {
   }
 }
 
+// The bill period the message names. Months the customer has already paid
+// must not be mentioned, so the period runs from the start of the month of the
+// first unpaid order to the end of the month of the last one, kept inside the
+// Sales Period the staff picked. Dates are calendar days as YYYY-MM-DD.
+export const dueBillingPeriod = (
+  rangeStart: string,
+  rangeEnd: string,
+  firstUnpaidDay: string,
+  lastUnpaidDay: string
+) => {
+  const monthStart = `${firstUnpaidDay.slice(0, 7)}-01`
+  const [year, month] = lastUnpaidDay.split('-').map(Number)
+  const lastDayOfMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  const monthEnd = `${lastUnpaidDay.slice(0, 7)}-${String(lastDayOfMonth).padStart(2, '0')}`
+
+  return {
+    from: monthStart > rangeStart ? monthStart : rangeStart,
+    to: monthEnd < rangeEnd ? monthEnd : rangeEnd
+  }
+}
+
 export type InvoiceMessageInput = {
   customerName?: string | null
   accountNo?: string | null

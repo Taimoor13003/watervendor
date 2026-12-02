@@ -2,7 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next/types'
 import prisma from 'src/lib/prisma'
 import { requireInvoiceAuth } from 'src/lib/require-invoice-auth'
 import { issueInvoiceNumber } from 'src/lib/invoice-numbering'
-import { buildInvoiceWhatsAppMessage, buildWhatsAppLink, normalizeWhatsAppNumber } from 'src/lib/whatsapp'
+import { buildInvoiceWhatsAppMessage, buildWhatsAppLink, dueBillingPeriod, normalizeWhatsAppNumber } from 'src/lib/whatsapp'
 import { createInvoiceLinkToken, requestOrigin } from 'src/lib/invoice-link'
 
 const parseCalendarDate = (value: unknown) => {
@@ -46,6 +46,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const rows = await prisma.$queryRaw<
       Array<{
         orderid: number
+        invoiceday: string
         orderqty: number | null
         orderamount: number | null
         returnqty: number | null
@@ -59,7 +60,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         ordertelephone: string | null
       }>
     >`
-      SELECT o.orderid, o.orderqty, o.orderamount, COALESCE(od.returnqty, 0) AS "returnqty",
+      SELECT o.orderid, to_char(o.invoicedate, 'YYYY-MM-DD') AS "invoiceday", o.orderqty, o.orderamount, COALESCE(od.returnqty, 0) AS "returnqty",
              COALESCE(od.unitprice, c.rate_per_bottle) AS "rate_per_bottle",
              c.firstname, c.middlename, c.lastname, c.accountno,
              c.telephoneres, c.telephoneoffice, o.telephone AS "ordertelephone"
@@ -120,12 +121,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       ? `${origin}/api/invoice/share?t=${createInvoiceLinkToken({ customerId, startDate: rangeStart, endDate: rangeEnd, invoiceNo })}`
       : null
 
+    // Name only the months still due, not the whole Sales Period: a customer
+    // who paid September and October is billed for November alone.
+    const period = dueBillingPeriod(rangeStart, rangeEnd, first.invoiceday, rows[rows.length - 1].invoiceday)
+
     const message = buildInvoiceWhatsAppMessage({
       customerName,
       accountNo: first.accountno,
       invoiceNumber,
-      periodFrom: formatDisplayDate(rangeStart),
-      periodTo: formatDisplayDate(rangeEnd),
+      periodFrom: formatDisplayDate(period.from),
+      periodTo: formatDisplayDate(period.to),
       bottlesDelivered,
       bottlesReturned,
       totalAmount,
