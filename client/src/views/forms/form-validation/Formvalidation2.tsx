@@ -221,6 +221,29 @@ const FormValidationSchema = ({ customers }) => {
               />
             </Grid>
             <Grid item xs={12} sm={6}>
+              <Controller name='unitPrice'
+              control={control}
+              // The rate comes from the customer record; without it the order cannot be priced.
+              rules={{
+                validate: value =>
+                  !getValues('customerid') || (value !== '' && value !== null && !Number.isNaN(Number(value))) ||
+                  'This customer has no rate per bottle. Set it in Customers first.'
+              }}
+              render={({ field }) => (
+                <CustomTextField 
+                fullWidth 
+                {...field} 
+                label='Unit Price' 
+                placeholder='Unit Price'
+                type='number'
+                inputProps={{ min: 0, step: '0.01' }}
+                error={Boolean(errors.unitPrice)}
+                helperText={errors.unitPrice?.message}
+                disabled={true}
+              />
+            )} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
               <Controller
                 name='returnedQty'
                 control={control}
@@ -247,29 +270,6 @@ const FormValidationSchema = ({ customers }) => {
                   />
                 )}
               />
-            </Grid>
-            <Grid item xs={12} sm={6}>
-              <Controller name='unitPrice'
-              control={control}
-              // The rate comes from the customer record; without it the order cannot be priced.
-              rules={{
-                validate: value =>
-                  !getValues('customerid') || (value !== '' && value !== null && !Number.isNaN(Number(value))) ||
-                  'This customer has no rate per bottle. Set it in Customers first.'
-              }}
-              render={({ field }) => (
-                <CustomTextField 
-                fullWidth 
-                {...field} 
-                label='Unit Price' 
-                placeholder='Unit Price'
-                type='number'
-                inputProps={{ min: 0, step: '0.01' }}
-                error={Boolean(errors.unitPrice)}
-                helperText={errors.unitPrice?.message}
-                disabled={true}
-              />
-            )} />
             </Grid>
 
             <Grid item xs={12} sm={6}>
