@@ -70,31 +70,56 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
 
       const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : '';
-
-      const query = `
-        SELECT 
-          o.id,
-          o.orderid, 
-          o.orderno, 
-          o.orderdate, 
-          o.orderstatus,
-          COALESCE(o.ispaymentreceived, false) AS ispaymentreceived,
-          c.firstname, 
-          c.lastname, 
-          c.customerid,
-          COUNT(*) OVER() as total_count
+      const fromClause = `
         FROM orders o
         LEFT JOIN customer c ON c.customerid = o.customerid
-        ${whereClause}
-        ORDER BY o.orderdate DESC NULLS LAST, o.orderid DESC, o.id DESC
-        LIMIT ${limitNumber}
-        OFFSET ${offset}
-      `;
+        ${whereClause}`;
 
-      const result = await prisma.$queryRawUnsafe<any[]>(query, ...values);
+      const columns = `
+          o.id,
+          o.orderid,
+          o.orderno,
+          o.orderdate,
+          o.orderstatus,
+          COALESCE(o.ispaymentreceived, false) AS ispaymentreceived,
+          c.firstname,
+          c.lastname,
+          c.customerid`;
+      const limits = `LIMIT ${limitNumber} OFFSET ${offset}`;
 
-      const orders = result.map(({ total_count, ...order }) => order);
-      const totalCount = result.length > 0 ? parseInt(result[0].total_count, 10) : 0;
+      let orders: any[];
+      let totalCount: number;
+      if (search) {
+        // A search matches few orders: find them all first, then sort and count
+        // only those. Left to itself the planner walks every order in date order
+        // looking for a page of matches (3.5 s locally for one order number).
+        const result = await prisma.$queryRawUnsafe<any[]>(
+          `WITH matched AS MATERIALIZED (SELECT ${columns} ${fromClause})
+           SELECT matched.*, COUNT(*) OVER()::int AS total_count
+           FROM matched
+           ORDER BY orderdate DESC NULLS LAST, orderid DESC, id DESC
+           ${limits}`,
+          ...values
+        );
+        orders = result.map(({ total_count, ...order }) => order);
+        totalCount = result.length > 0 ? Number(result[0].total_count) : 0;
+      } else {
+        // The whole list or a date range: the page walks orders_orderdate_list_idx
+        // and stops after LIMIT rows, and the total is a separate count. Counting
+        // inside the page query (COUNT(*) OVER()) read and sorted all 350k orders
+        // on every page, 2.5 s on live.
+        orders = await prisma.$queryRawUnsafe<any[]>(
+          `SELECT ${columns} ${fromClause}
+           ORDER BY o.orderdate DESC NULLS LAST, o.orderid DESC, o.id DESC
+           ${limits}`,
+          ...values
+        );
+        const [{ total }] = await prisma.$queryRawUnsafe<Array<{ total: number }>>(
+          `SELECT COUNT(*)::int AS total ${fromClause}`,
+          ...values
+        );
+        totalCount = Number(total);
+      }
 
       res.status(200).json({ data: orders, count: totalCount });
     } catch (error: any) {
