@@ -27,3 +27,10 @@ code[class*='language-'] {
   background-color: #DCF0FB;
   text-align: center;
 }
+/* Date picker calendars open above the form. Left at the library's z-index the
+   field labels below the date (e.g. "Quantity" on Create Order) painted over
+   the calendar and covered its previous-month arrow, so earlier months could
+   not be picked. Above MUI dialogs (1300) too, for pickers inside a dialog. */
+div.react-datepicker-popper {
+  z-index: 1400;
+}
