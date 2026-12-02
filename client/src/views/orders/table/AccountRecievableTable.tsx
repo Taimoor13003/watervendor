@@ -55,6 +55,13 @@ const AccountRecievableTable: React.FC<AccountRecievableTableProps> = ({ month, 
         if (!res.ok) throw new Error(body.error || 'Unable to load accounts receivable')
 
         const result = Array.isArray(body.result) ? body.result : []
+        // A–Z by customer name (screen and printout), so a customer is easy to find.
+        const nameOf = (item: any) => [item.firstname, item.lastname].filter(Boolean).join(' ').trim()
+        result.sort(
+          (a: any, b: any) =>
+            nameOf(a).localeCompare(nameOf(b), 'en', { sensitivity: 'base', numeric: true }) ||
+            String(a.accountno || '').localeCompare(String(b.accountno || ''), 'en', { numeric: true })
+        )
         const dataWithId = result.map((item: any, index: number) => ({
           id: index + 1,
           ...item
