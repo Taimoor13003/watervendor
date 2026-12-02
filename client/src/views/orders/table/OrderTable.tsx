@@ -183,8 +183,8 @@ const OrderTableServerSide = () => {
 
   const columns: GridColDef[] = [
     {
-      flex: 0.2,
-      minWidth: 200,
+      flex: 0.12,
+      minWidth: 130,
       field: 'orderno',
       headerName: 'Order Number',
       renderCell: (params: GridRenderCellParams) => (
@@ -194,8 +194,8 @@ const OrderTableServerSide = () => {
       )
     },
     {
-      flex: 0.25,
-      minWidth: 230,
+      flex: 0.3,
+      minWidth: 200,
       field: 'firstname',
       headerName: 'Customer Name',
       renderCell: (params: GridRenderCellParams) => (
@@ -206,7 +206,7 @@ const OrderTableServerSide = () => {
     },
     {
       flex: 0.15,
-      minWidth: 150,
+      minWidth: 115,
       headerName: 'Order Date',
       field: 'orderdate',
       renderCell: (params: GridRenderCellParams) => (
@@ -216,8 +216,22 @@ const OrderTableServerSide = () => {
       )
     },
     {
+      // The date printed on the customer's invoice (the day the bottles went
+      // out). Orders are often keyed days later, so the Order Date alone did not
+      // show which order a line on the bill was.
       flex: 0.15,
-      minWidth: 150,
+      minWidth: 115,
+      headerName: 'Invoice Date',
+      field: 'invoicedate',
+      renderCell: (params: GridRenderCellParams) => (
+        <Typography variant='body1' sx={{ color: 'text.primary' }}>
+          {params.row.invoicedate ? formatDisplayDate(params.row.invoicedate) : '-'}
+        </Typography>
+      )
+    },
+    {
+      flex: 0.15,
+      minWidth: 115,
       field: 'orderstatus',
       headerName: 'Status',
       renderCell: (params: GridRenderCellParams) => {
@@ -257,7 +271,7 @@ const OrderTableServerSide = () => {
     },
     {
       flex: 0.1,
-      minWidth: 100,
+      minWidth: 90,
       field: 'ispaymentreceived',
       headerName: 'Paid',
       sortable: false,
@@ -270,7 +284,7 @@ const OrderTableServerSide = () => {
     },
     {
       flex: 0.25,
-      minWidth: 200,
+      minWidth: 180,
       field: 'actions',
       headerName: 'Actions',
       renderCell: (params: GridRenderCellParams) => (

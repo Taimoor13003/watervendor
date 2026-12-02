@@ -47,6 +47,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         // would then be marked paid by mistake. Anything else matches anywhere.
         const like = values.length + 1;
         const exact = values.length + 2;
+        // A date typed as on the bill ("14/11/2026", "14-11", "14.11.2026") also
+        // finds orders by invoice date, the date printed on the customer's
+        // invoice. Only for date-like searches: formatting every order's dates
+        // made each name search about half a second slower on live.
+        const isDateSearch = /\d/.test(search) && /^[\d/.\- ]+$/.test(search);
+        const dateParam = values.length + 3;
+        const dateClause = isDateSearch
+          ? `TO_CHAR(o.orderdate, 'DD-MM-YYYY') ILIKE $${dateParam} OR
+              TO_CHAR(o.invoicedate, 'DD-MM-YYYY') ILIKE $${dateParam} OR`
+          : '';
         const norm = (expr: string) => `btrim(regexp_replace(lower(COALESCE(${expr}, '')), '[^a-z0-9]+', ' ', 'g'))`;
         const exactCustomers = `
           SELECT x.customerid FROM customer x
@@ -58,7 +68,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             THEN o.customerid IN (${exactCustomers})
             ELSE (
               o.orderno ILIKE $${like} OR
-              TO_CHAR(o.orderdate, 'DD-MM-YYYY') ILIKE $${like} OR
+              ${dateClause}
               CONCAT(c.firstname, ' ', c.lastname) ILIKE $${like} OR
               c.firstname ILIKE $${like} OR
               c.lastname ILIKE $${like} OR
@@ -67,6 +77,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           END
         )`);
         values.push(`%${search}%`, search);
+        if (isDateSearch) values.push(`%${search.replace(/[/.]/g, '-').replace(/\s+/g, '')}%`);
       }
 
       const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : '';
@@ -80,6 +91,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           o.orderid,
           o.orderno,
           o.orderdate,
+          o.invoicedate,
           o.orderstatus,
           COALESCE(o.ispaymentreceived, false) AS ispaymentreceived,
           c.firstname,
