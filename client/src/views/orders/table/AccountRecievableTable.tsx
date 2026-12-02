@@ -1,10 +1,31 @@
 import React, { useEffect, useState, ChangeEvent } from 'react'
-import { Alert, Card, CardHeader, Typography, Box, Grid } from '@mui/material'
+import { Alert, Button, Card, CardHeader, GlobalStyles, Portal, Typography, Box, Grid } from '@mui/material'
 import { DataGrid, GridColDef, GridRenderCellParams } from '@mui/x-data-grid'
 import DatePickerWrapper from 'src/@core/styles/libs/react-datepicker'
 import QuickSearchToolbar from 'src/views/table/data-grid/QuickSearchToolbar'
 import CircularProgress from '@mui/material/CircularProgress'
 import { firebaseAuth } from 'src/services/firebase.service'
+import { authFetch } from 'src/lib/api-client'
+import { formatDisplayDate } from 'src/lib/display-date'
+import Icon from 'src/@core/components/icon'
+
+// Print sends a plain list of every customer (not just the grid's current page)
+// to the printer. The list sits directly under <body> so the rest of the app can
+// be switched off with display:none, leaving no blank pages behind.
+const PRINT_ID = 'accounts-receivable-print'
+const printStyles = {
+  [`#${PRINT_ID}`]: { display: 'none' },
+  '@media print': {
+    [`body > *:not(#${PRINT_ID})`]: { display: 'none !important' },
+    [`#${PRINT_ID}`]: { display: 'block !important' },
+    '@page': { margin: '10mm' }
+  }
+} as const
+
+const cell = { border: '1px solid #999', padding: '3px 6px', fontSize: '11px' } as const
+
+const money = (value: unknown) =>
+  Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 interface AccountRecievableTableProps {
   month: string
@@ -27,7 +48,7 @@ const AccountRecievableTable: React.FC<AccountRecievableTableProps> = ({ month, 
       setFilteredRows([])
       try {
         const idToken = await firebaseAuth.currentUser?.getIdToken()
-        const res = await fetch(`/api/accountsreceivable?month=${month}&year=${year}`, {
+        const res = await authFetch(`/api/accountsreceivable?month=${month}&year=${year}`, {
           headers: idToken ? { Authorization: `Bearer ${idToken}` } : undefined
         })
         const body = await res.json()
@@ -94,7 +115,7 @@ const AccountRecievableTable: React.FC<AccountRecievableTableProps> = ({ month, 
       headerName: 'First Invoice Date',
       renderCell: (params: GridRenderCellParams) => (
         <Typography variant='body2'>
-          {params.row.firstinvoicedate ? new Date(params.row.firstinvoicedate).toLocaleDateString() : '-'}
+          {formatDisplayDate(params.row.firstinvoicedate, '-')}
         </Typography>
       )
     },
@@ -111,10 +132,69 @@ const AccountRecievableTable: React.FC<AccountRecievableTableProps> = ({ month, 
     }
   ]
 
+  const totalDue = filteredRows.reduce((sum, row) => sum + Number(row.balance || 0), 0)
+  const totalDeliveries = filteredRows.reduce((sum, row) => sum + Number(row.ordercount || 0), 0)
+
+  const printList = (
+    <div id={PRINT_ID}>
+      <div style={{ fontFamily: 'Arial, sans-serif', color: '#000' }}>
+        <div style={{ fontSize: '16px', fontWeight: 700 }}>Customers Due for {month} {year}</div>
+        <div style={{ fontSize: '11px', margin: '2px 0 8px' }}>
+          {filteredRows.length} customer{filteredRows.length === 1 ? '' : 's'}
+          {searchText ? ` matching "${searchText}"` : ''} · printed {formatDisplayDate(new Date())}
+        </div>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead style={{ display: 'table-header-group' }}>
+            <tr>
+              <th style={{ ...cell, textAlign: 'right' }}>#</th>
+              <th style={{ ...cell, textAlign: 'left' }}>Customer Name</th>
+              <th style={{ ...cell, textAlign: 'left' }}>Account No.</th>
+              <th style={{ ...cell, textAlign: 'right' }}>Unpaid Deliveries</th>
+              <th style={{ ...cell, textAlign: 'left' }}>First Invoice Date</th>
+              <th style={{ ...cell, textAlign: 'right' }}>Amount Due</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredRows.map((row, index) => (
+              <tr key={row.id} style={{ breakInside: 'avoid' }}>
+                <td style={{ ...cell, textAlign: 'right' }}>{index + 1}</td>
+                <td style={cell}>{[row.firstname, row.lastname].filter(Boolean).join(' ')}</td>
+                <td style={cell}>{row.accountno}</td>
+                <td style={{ ...cell, textAlign: 'right' }}>{row.ordercount || 0}</td>
+                <td style={cell}>{formatDisplayDate(row.firstinvoicedate, '-')}</td>
+                <td style={{ ...cell, textAlign: 'right' }}>{money(row.balance)}</td>
+              </tr>
+            ))}
+            <tr style={{ fontWeight: 700 }}>
+              <td style={cell} colSpan={3}>Total</td>
+              <td style={{ ...cell, textAlign: 'right' }}>{totalDeliveries}</td>
+              <td style={cell}></td>
+              <td style={{ ...cell, textAlign: 'right' }}>{money(totalDue)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+
   return (
     <Card>
+      <GlobalStyles styles={printStyles} />
+      {!loading && !error ? <Portal>{printList}</Portal> : null}
       <DatePickerWrapper>
-        <CardHeader title={`Customers Due for ${month} ${year}`} />
+        <CardHeader
+          title={`Customers Due for ${month} ${year}`}
+          action={
+            <Button
+              variant='contained'
+              startIcon={<Icon icon='tabler:printer' />}
+              onClick={() => window.print()}
+              disabled={loading || Boolean(error) || filteredRows.length === 0}
+            >
+              Print
+            </Button>
+          }
+        />
         <Grid container paddingX={5} display='flex' justifyContent={'space-between'}>
           <Box></Box>
         </Grid>
