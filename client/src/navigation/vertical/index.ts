@@ -533,6 +533,10 @@ const prodNavItems :  VerticalNavItemsType = [
         path: '/app/customerinvoice'
       },
       {
+        title: 'Monthly Billing',
+        path: '/app/monthlybilling'
+      },
+      {
         title: 'Account Reports',
         path: '/app/accountsreports'
       },
