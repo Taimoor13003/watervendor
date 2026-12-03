@@ -19,6 +19,7 @@ import CustomTextField from 'src/@core/components/mui/text-field'
 import DatePickerWrapper from 'src/@core/styles/libs/react-datepicker'
 import { fromCalendarDate } from 'src/lib/calendar-date'
 import { authHeaders } from 'src/lib/api-client'
+import { apiErrorMessage } from 'src/lib/api-error'
 
 type ReportRow = {
   orderid: number | null
@@ -130,7 +131,7 @@ const OrdersReport = () => {
       setRanTo(to)
     } catch (err: any) {
       setRows(null)
-      setError(err?.response?.data?.error || 'The report could not be generated. Please try again.')
+      setError(apiErrorMessage(err, 'The report could not be generated. Please try again.'))
     } finally {
       setLoading(false)
     }

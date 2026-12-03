@@ -14,6 +14,7 @@ import CardContent from '@mui/material/CardContent'
 // ** Icon Imports
 import Icon from 'src/@core/components/icon'
 import SendWhatsAppDialog from './SendWhatsAppDialog'
+import { apiErrorMessage } from 'src/lib/api-error'
 
 interface Props {
   id: string | null
@@ -46,7 +47,7 @@ const PreviewActions = ({ id, startDate, endDate, toggleSendInvoiceDrawer, toggl
       toast.success(`Payment received (${updated} order${updated === 1 ? '' : 's'} marked paid).`)
       router.push('/app/customerinvoice')
     } catch (error: any) {
-      toast.error(error?.response?.data?.error || 'Could not record the payment. Please try again.')
+      toast.error(apiErrorMessage(error, 'Could not record the payment. Please try again.'))
     } finally {
       setSavingPayment(false)
     }

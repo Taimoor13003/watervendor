@@ -4,6 +4,7 @@ import toast from 'react-hot-toast'
 import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
 import { firebaseAuth } from 'src/services/firebase.service'
+import { apiErrorMessage } from 'src/lib/api-error'
 
 const authHeaders = async () => {
   const idToken = await firebaseAuth.currentUser?.getIdToken()
@@ -62,7 +63,7 @@ const OrderPaymentStatus = ({
       onChange?.(next, resp.data?.orderstatus ?? null)
       toast.success(next ? 'Payment received for this order.' : 'Order marked as not paid.')
     } catch (error: any) {
-      toast.error(error?.response?.data?.error || 'Could not update the payment. Please try again.')
+      toast.error(apiErrorMessage(error, 'Could not update the payment. Please try again.'))
     } finally {
       setSaving(false)
     }

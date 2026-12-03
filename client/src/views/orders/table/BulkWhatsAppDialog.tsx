@@ -15,6 +15,7 @@ import Typography from '@mui/material/Typography'
 import CustomTextField from 'src/@core/components/mui/text-field'
 import { firebaseAuth } from 'src/services/firebase.service'
 import { normalizeWhatsAppNumber, openWhatsAppChat } from 'src/lib/whatsapp'
+import { apiErrorMessage } from 'src/lib/api-error'
 
 // Sends the bills of every selected customer one after another. A wa.me /
 // WhatsApp Web link can only open a chat with the text filled in, so the
@@ -87,7 +88,7 @@ const BulkWhatsAppDialog = ({ open, onClose, customers, startDate, endDate }: Pr
         requested.current.delete(customerId)
         setPrepared(all => ({
           ...all,
-          [customerId]: { state: 'error', error: err?.response?.data?.error || 'The WhatsApp message could not be prepared.' }
+          [customerId]: { state: 'error', error: apiErrorMessage(err, 'The WhatsApp message could not be prepared.') }
         }))
       }
     }

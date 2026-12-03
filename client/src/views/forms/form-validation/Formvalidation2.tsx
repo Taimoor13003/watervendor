@@ -13,6 +13,7 @@ import { authFetch, authHeaders } from 'src/lib/api-client'
 import { businessTodayDate, toCalendarDateString } from 'src/lib/calendar-date'
 import { useSubmitOnce } from 'src/hooks/useSubmitOnce'
 import { DISPLAY_DATE_FORMAT } from 'src/lib/display-date'
+import { apiErrorMessage } from 'src/lib/api-error'
 
 const RequiredLabel = ({ label }: { label: string }) => (
   <Box component='span' sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
@@ -96,7 +97,7 @@ const FormValidationSchema = ({ customers }) => {
       }
     } catch (error: any) {
       console.error('Failed to create order:', error);
-      toast.error(error.response?.data?.message || error.response?.data?.error || 'Failed to create order.');
+      toast.error(apiErrorMessage(error, 'Failed to create order.'));
     }
   }
 

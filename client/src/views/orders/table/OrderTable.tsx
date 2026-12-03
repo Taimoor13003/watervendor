@@ -37,6 +37,7 @@ import QuickSearchToolbar from 'src/views/table/data-grid/QuickSearchToolbar';
 import { toCalendarDateString } from 'src/lib/calendar-date';
 import { DISPLAY_DATE_FORMAT, formatDisplayDate } from 'src/lib/display-date'
 import { authHeaders } from 'src/lib/api-client'
+import { apiErrorMessage } from 'src/lib/api-error'
 
 type SortType = 'asc' | 'desc' | undefined | null;
 
@@ -145,7 +146,7 @@ const OrderTableServerSide = () => {
       clearSelection();
       fetchTableData();
     } catch (error: any) {
-      toast.error(error?.response?.data?.error || 'Could not record the payment. Please try again.');
+      toast.error(apiErrorMessage(error, 'Could not record the payment. Please try again.'));
     } finally {
       setSavingPayment(false);
       setPaymentOpen(false);

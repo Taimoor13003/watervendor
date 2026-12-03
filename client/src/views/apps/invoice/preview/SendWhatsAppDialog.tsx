@@ -13,6 +13,7 @@ import Typography from '@mui/material/Typography'
 import CustomTextField from 'src/@core/components/mui/text-field'
 import { firebaseAuth } from 'src/services/firebase.service'
 import { normalizeWhatsAppNumber, openWhatsAppChat } from 'src/lib/whatsapp'
+import { apiErrorMessage } from 'src/lib/api-error'
 
 interface Props {
   open: boolean
@@ -51,7 +52,7 @@ const SendWhatsAppDialog = ({ open, onClose, customerId, startDate, endDate }: P
         setMessage(resp.data?.message || '')
       } catch (err: any) {
         if (!active) return
-        setError(err?.response?.data?.error || 'The WhatsApp message could not be prepared.')
+        setError(apiErrorMessage(err, 'The WhatsApp message could not be prepared.'))
       } finally {
         if (active) setLoading(false)
       }

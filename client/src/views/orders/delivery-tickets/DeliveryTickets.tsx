@@ -18,6 +18,7 @@ import { authHeaders } from 'src/lib/api-client'
 import { businessTodayDate } from 'src/lib/calendar-date'
 import type { DeliveryTicketRow } from 'src/pages/api/delivery-tickets'
 import DeliveryTicket, { FORMS_PER_SHEET, FORM_WIDTH_IN, SHEET_LENGTH_IN } from './DeliveryTicket'
+import { apiErrorMessage } from 'src/lib/api-error'
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
@@ -107,7 +108,7 @@ const DeliveryTickets = () => {
     } catch (err: any) {
       setRows(null)
       setSelection([])
-      setError(err?.response?.data?.error || 'Unable to load the delivery tickets')
+      setError(apiErrorMessage(err, 'Unable to load the delivery tickets'))
     } finally {
       setLoading(false)
     }
