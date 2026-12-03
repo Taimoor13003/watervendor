@@ -11,6 +11,10 @@ import PreviewActions from 'src/views/apps/invoice/preview/PreviewActions'
 import toast from 'react-hot-toast'
 import { firebaseAuth } from 'src/services/firebase.service'
 import BulkWhatsAppDialog from 'src/views/orders/table/BulkWhatsAppDialog'
+import DepositInputCard, { DepositInput } from 'src/views/apps/invoice/preview/DepositInputCard'
+import { depositsToParam, parseDeposit } from 'src/lib/invoice-deposit'
+
+const NO_DEPOSIT: DepositInput = { bottles: '', rate: '' }
 
 const InvoiceAdd: React.FC = () => {
   const router = useRouter()
@@ -19,6 +23,15 @@ const InvoiceAdd: React.FC = () => {
   const [loadError, setLoadError] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [whatsAppOpen, setWhatsAppOpen] = useState(false)
+  // Bottle deposits typed in for new customers, by customer id.
+  const [depositInputs, setDepositInputs] = useState<Record<string, DepositInput>>({})
+  const deposits = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(depositInputs).map(([id, input]) => [id, parseDeposit(input.bottles, input.rate)])
+      ),
+    [depositInputs]
+  )
 
   // parse out all IDs from the `?customerid=` param (it may be "905,1723" etc)
   const bulkIds = useMemo(
@@ -85,10 +98,12 @@ const InvoiceAdd: React.FC = () => {
 
   const handleBulkPrint = () => {
     if (!invoiceCustomerIds.length) return
+    const depositsParam = depositsToParam(Object.fromEntries(invoiceCustomerIds.map(id => [id, deposits[id]])))
     router.push(
       `/apps/invoice/print?customerids=${invoiceCustomerIds.join(',')}` +
         `&startdate=${encodeURIComponent(startDate as string)}` +
-        `&enddate=${encodeURIComponent(endDate as string)}`
+        `&enddate=${encodeURIComponent(endDate as string)}` +
+        (depositsParam ? `&deposits=${depositsParam}` : '')
     )
   }
 
@@ -153,19 +168,25 @@ const InvoiceAdd: React.FC = () => {
             {Array.isArray(invoiceData[id]) && invoiceData[id].length > 0 ? (
               <>
                 <Grid item xl={9} md={8} xs={12}>
-                  <PreviewCard data={invoiceData[id]} invoiceNumber={invoiceNumbers[id]} />
+                  <PreviewCard data={invoiceData[id]} invoiceNumber={invoiceNumbers[id]} deposit={deposits[id]} />
                 </Grid>
                 <Grid item xl={3} md={4} xs={12}>
                   <PreviewActions
                     id={id}
                     startDate={startDate}
                     endDate={endDate}
+                    deposit={deposits[id]}
                     toggleAddPaymentDrawer={() => {
                       /*…*/
                     }}
                     toggleSendInvoiceDrawer={() => {
                       /*…*/
                     }}
+                  />
+                  <DepositInputCard
+                    customerName={customerNames[id] || `Customer ${id}`}
+                    value={depositInputs[id] || NO_DEPOSIT}
+                    onChange={value => setDepositInputs(current => ({ ...current, [id]: value }))}
                   />
                 </Grid>
               </>

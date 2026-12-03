@@ -18,6 +18,8 @@ import { styled } from '@mui/material/styles'
 import { GlobalStyles } from '@mui/material'
 import { formatDisplayDate } from 'src/lib/display-date'
 import { firebaseAuth } from 'src/services/firebase.service'
+import { depositsFromParam } from 'src/lib/invoice-deposit'
+import { InvoiceAmountDue, InvoiceDepositSection } from 'src/views/apps/invoice/InvoiceDepositSection'
 
 const MUITableCell = styled(TableCell)(({ theme }) => ({
   borderBottom: 0,
@@ -77,7 +79,9 @@ const printStyles = {
     '.invoice-print .inv-note': { breakInside: 'avoid', marginTop: '6pt !important' },
     '.invoice-print .inv-note, .invoice-print .inv-note *': { fontSize: '9.5pt' },
     '.invoice-print .inv-note b': { fontFamily: SANS, fontWeight: 700 },
-    '.invoice-print .inv-thanks': { fontSize: '10pt', marginTop: '18pt !important' }
+    '.invoice-print .inv-thanks': { fontSize: '10pt', marginTop: '18pt !important' },
+    '.invoice-print .inv-deposit': { breakInside: 'avoid', marginTop: '10pt !important' },
+    '.invoice-print .inv-refundable': { fontSize: '9.5pt', marginTop: '3pt !important' }
   }
 } as const
 
@@ -114,6 +118,11 @@ const PrintPage: React.FC = () => {
 
   const startDate = isClientReady ? (query.startdate as string) || urlParams.get('startdate') || '' : ''
   const endDate = isClientReady ? (query.enddate as string) || urlParams.get('enddate') || '' : ''
+  // Bottle deposits typed in on the invoice screen for new customers.
+  const deposits = useMemo(
+    () => depositsFromParam(isClientReady ? (query.deposits as string) || urlParams.get('deposits') : ''),
+    [isClientReady, query.deposits, urlParams]
+  )
 
   const [data, setData] = useState<Record<string, any[]>>({})
   const [dataLoaded, setDataLoaded] = useState(false)
@@ -478,10 +487,10 @@ const PrintPage: React.FC = () => {
               </Table>
 
               {/* NOTE & THANK YOU */}
+              {deposits[cid] ? <InvoiceDepositSection deposit={deposits[cid]} /> : null}
+
               <Box className='inv-note' mt={2}>
-                <Typography>
-                  Total amount due is Rs.<b>{money(totAmt)}</b> only.
-                </Typography>
+                <InvoiceAmountDue water={totAmt} deposit={deposits[cid]} />
                 <Typography className='inv-thanks' sx={{ mt: 3 }}>
                   Thank you.
                 </Typography>

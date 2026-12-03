@@ -17,14 +17,18 @@ import { format } from 'date-fns'
 import Image from 'next/image'
 import { formatDisplayDate } from 'src/lib/display-date'
 import { SingleInvoiceType } from 'src/types/apps/invoiceTypes'
+import { InvoiceDeposit } from 'src/lib/invoice-deposit'
+import { InvoiceAmountDue, InvoiceDepositSection } from 'src/views/apps/invoice/InvoiceDepositSection'
 
 interface PreviewCardProps {
   data: SingleInvoiceType[] // Expecting an array
   // Issued by the server (src/lib/invoice-numbering.ts), e.g. INV-1001.
   invoiceNumber?: string
+  // A new customer's bottle deposit, typed in on the invoice screen.
+  deposit?: InvoiceDeposit | null
 }
 
-const PreviewCard: React.FC<PreviewCardProps> = ({ data, invoiceNumber = '—' }) => {
+const PreviewCard: React.FC<PreviewCardProps> = ({ data, invoiceNumber = '—', deposit = null }) => {
   const theme = useTheme()
 
   const datanew = Array.isArray(data) ? data : []
@@ -173,9 +177,10 @@ const PreviewCard: React.FC<PreviewCardProps> = ({ data, invoiceNumber = '—' }
       <Divider />
 
       <CardContent sx={{ px: [6, 10] }}>
-        <Typography>
-          Total amount due is Rs.<b>{money(totalAmountDue)}</b> only.
-        </Typography>
+        {deposit ? <InvoiceDepositSection deposit={deposit} /> : null}
+        <Box sx={{ mt: deposit ? 4 : 0 }}>
+          <InvoiceAmountDue water={totalAmountDue} deposit={deposit} />
+        </Box>
         <Typography sx={{ mt: 2 }}>Thank you.</Typography>
       </CardContent>
     </Card>

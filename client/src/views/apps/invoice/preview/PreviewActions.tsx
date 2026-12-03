@@ -15,16 +15,19 @@ import CardContent from '@mui/material/CardContent'
 import Icon from 'src/@core/components/icon'
 import SendWhatsAppDialog from './SendWhatsAppDialog'
 import { apiErrorMessage } from 'src/lib/api-error'
+import { InvoiceDeposit, depositsToParam } from 'src/lib/invoice-deposit'
 
 interface Props {
   id: string | null
   startDate: any
   endDate: any
+  // A new customer's bottle deposit, printed on the invoice.
+  deposit?: InvoiceDeposit | null
   toggleAddPaymentDrawer: () => void
   toggleSendInvoiceDrawer: () => void
 }
 
-const PreviewActions = ({ id, startDate, endDate, toggleSendInvoiceDrawer, toggleAddPaymentDrawer }: Props) => {
+const PreviewActions = ({ id, startDate, endDate, deposit, toggleSendInvoiceDrawer, toggleAddPaymentDrawer }: Props) => {
   const [whatsAppOpen, setWhatsAppOpen] = useState(false)
   const [savingPayment, setSavingPayment] = useState(false)
   const router = useRouter()
@@ -89,7 +92,9 @@ const PreviewActions = ({ id, startDate, endDate, toggleSendInvoiceDrawer, toggl
           variant='contained'
           component={Link}
           // color='secondary'
-          href={`/apps/invoice/print/?customerid=${id}&startdate=${startDate}&enddate=${endDate}`}
+          href={`/apps/invoice/print/?customerid=${id}&startdate=${startDate}&enddate=${endDate}${
+            deposit && id ? `&deposits=${depositsToParam({ [id]: deposit })}` : ''
+          }`}
         >
           Print
         </Button>
