@@ -18,7 +18,9 @@ const printStyles = {
   '@media print': {
     [`body > *:not(#${PRINT_ID})`]: { display: 'none !important' },
     [`#${PRINT_ID}`]: { display: 'block !important' },
-    '@page': { margin: '10mm' }
+    // The office printer drops the bottom ~30 mm of each A4 sheet (rows 40-42 went
+    // missing between pages), so keep the rows 40 mm clear of the bottom edge.
+    '@page': { margin: '10mm 10mm 40mm' }
   }
 } as const
 
