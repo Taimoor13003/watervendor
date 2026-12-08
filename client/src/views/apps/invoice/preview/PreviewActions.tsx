@@ -14,6 +14,7 @@ import CardContent from '@mui/material/CardContent'
 // ** Icon Imports
 import Icon from 'src/@core/components/icon'
 import SendWhatsAppDialog from './SendWhatsAppDialog'
+import SendEmailDialog from './SendEmailDialog'
 import { apiErrorMessage } from 'src/lib/api-error'
 import { InvoiceDeposit, depositsToParam } from 'src/lib/invoice-deposit'
 
@@ -39,6 +40,7 @@ const PreviewActions = ({
   toggleAddPaymentDrawer
 }: Props) => {
   const [whatsAppOpen, setWhatsAppOpen] = useState(false)
+  const [emailOpen, setEmailOpen] = useState(false)
   const [savingPayment, setSavingPayment] = useState(false)
   const router = useRouter()
 
@@ -130,6 +132,18 @@ const PreviewActions = ({
 
         <Button
           fullWidth
+          variant='contained'
+          color='info'
+          onClick={() => setEmailOpen(true)}
+          sx={{ mb: 2, '& svg': { mr: 2 } }}
+          disabled={!id || !startDate || !endDate}
+        >
+          <Icon fontSize='1.125rem' icon='tabler:mail' />
+          Send by Email
+        </Button>
+
+        <Button
+          fullWidth
           variant='outlined'
           color='success'
           onClick={recordPayment}
@@ -166,6 +180,15 @@ const PreviewActions = ({
       <SendWhatsAppDialog
         open={whatsAppOpen}
         onClose={() => setWhatsAppOpen(false)}
+        customerId={id}
+        startDate={startDate}
+        endDate={endDate}
+        deposit={deposit}
+        invoiceDate={invoiceDate}
+      />
+      <SendEmailDialog
+        open={emailOpen}
+        onClose={() => setEmailOpen(false)}
         customerId={id}
         startDate={startDate}
         endDate={endDate}

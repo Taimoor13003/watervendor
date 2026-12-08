@@ -66,12 +66,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         telephoneres: string | null
         telephoneoffice: string | null
         ordertelephone: string | null
+        email: string | null
       }>
     >`
       SELECT o.orderid, to_char(o.invoicedate, 'YYYY-MM-DD') AS "invoiceday", o.orderqty, o.orderamount, COALESCE(od.returnqty, 0) AS "returnqty",
              COALESCE(od.unitprice, c.rate_per_bottle) AS "rate_per_bottle",
              c.firstname, c.middlename, c.lastname, c.accountno,
-             c.telephoneres, c.telephoneoffice, o.telephone AS "ordertelephone"
+             c.telephoneres, c.telephoneoffice, o.telephone AS "ordertelephone", c.email
       FROM orders o
       LEFT JOIN customer c ON c.customerid = o.customerid
       LEFT JOIN LATERAL (
@@ -160,6 +161,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       whatsappNumber,
       message,
       pdfUrl,
+      // The same bill can go by email (Outlook) instead of WhatsApp.
+      email: first.email?.trim() || null,
+      emailSubject: `Rivielle invoice ${invoiceNumber} (${formatDisplayDate(period.from)} to ${formatDisplayDate(period.to)})`,
       link: whatsappNumber ? buildWhatsAppLink(whatsappNumber, message) : null
     })
   } catch (error) {

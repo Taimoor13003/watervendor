@@ -31,7 +31,7 @@ const SidebarUserMenu = ({ settings, navHover }: Props) => {
 
   if (!user) return null
 
-  const displayName = user.fullName?.trim() || user.email || 'Water Vendor User'
+  const displayName = user.fullName?.trim() || user.email || 'Rivielle User'
   const showText = !(settings.navCollapsed && !navHover)
 
   const close = () => setAnchorEl(null)

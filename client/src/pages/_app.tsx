@@ -129,9 +129,9 @@ const App = (props: ExtendedAppProps) => {
           <title>{themeConfig.templateName}</title>
           <meta
             name='description'
-            content='Water Vendor operations and billing management.'
+            content='Rivielle operations and billing management.'
           />
-          <meta name='keywords' content='Water Vendor, water delivery, billing, operations' />
+          <meta name='keywords' content='Rivielle, water delivery, billing, operations' />
           <meta name='viewport' content='initial-scale=1, width=device-width' />
         </Head>
 

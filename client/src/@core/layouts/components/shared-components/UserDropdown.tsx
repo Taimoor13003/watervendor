@@ -14,6 +14,7 @@ import MenuItem, { MenuItemProps } from '@mui/material/MenuItem'
 
 // ** Icon Imports
 import Icon from 'src/@core/components/icon'
+import themeConfig from 'src/configs/themeConfig'
 
 // ** Context
 import { useAuth } from 'src/hooks/useAuth'
@@ -61,7 +62,7 @@ const UserDropdown = (props: Props) => {
     setAnchorEl(null)
   }
 
-  const displayName = user?.fullName?.trim() || user?.email || 'Water Vendor User'
+  const displayName = user?.fullName?.trim() || user?.email || `${themeConfig.templateName} User`
   const userInitial = displayName.charAt(0).toUpperCase()
 
   const styles = {
@@ -128,7 +129,7 @@ const UserDropdown = (props: Props) => {
             </Badge>
             <Box sx={{ display: 'flex', ml: 2.5, alignItems: 'flex-start', flexDirection: 'column' }}>
               <Typography sx={{ fontWeight: 500 }}>{displayName}</Typography>
-              <Typography variant='body2'>Water Vendor</Typography>
+              <Typography variant='body2'>{themeConfig.templateName}</Typography>
             </Box>
           </Box>
         </Box>

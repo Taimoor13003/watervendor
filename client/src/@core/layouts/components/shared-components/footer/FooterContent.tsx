@@ -12,7 +12,7 @@ const FooterContent = () => {
   return (
     <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
       <Typography sx={{ mr: 2, display: 'flex', color: 'text.secondary' }}>
-        {`© ${new Date().getFullYear()} Water Vendor`}
+        {`© ${new Date().getFullYear()} Rivielle`}
       </Typography>
       {hidden ? null : <Typography sx={{ color: 'text.secondary' }}>Water delivery operations and billing</Typography>}
     </Box>

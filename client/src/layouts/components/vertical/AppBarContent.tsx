@@ -1,7 +1,6 @@
 // ** MUI Imports
 import Box from '@mui/material/Box'
 import IconButton from '@mui/material/IconButton'
-import Typography from '@mui/material/Typography'
 
 // ** Icon Imports
 import Icon from 'src/@core/components/icon'
@@ -140,7 +139,14 @@ const AppBarContent = (props: Props) => {
             <Icon fontSize='1.5rem' icon='tabler:menu-2' />
           </IconButton>
         ) : null}
-        {hidden ? <Typography sx={{ ml: 2, fontWeight: 700, fontSize: '1.125rem' }}>{themeConfig.templateName}</Typography> : null}
+        {hidden ? (
+          <Box
+            component='img'
+            src='/images/branding/rivielle-wordmark.png'
+            alt={themeConfig.templateName}
+            sx={{ ml: 2, height: 30, width: 'auto', display: 'block' }}
+          />
+        ) : null}
       </Box>
       <Box className='actions-right' sx={{ display: 'flex', alignItems: 'center' }}>
         {auth.user && (
