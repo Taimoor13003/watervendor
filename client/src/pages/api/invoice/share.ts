@@ -24,7 +24,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const rows = await loadSentInvoiceRows(claims.customerId, claims.startDate, claims.endDate, claims.invoiceNo)
     if (!rows.length) return res.status(404).send('Nothing is outstanding on this invoice any more. Thank you.')
 
-    const { bytes: pdfBytes, fileName } = await buildInvoicePdf(rows, claims.startDate, claims.endDate, requestOrigin(req.headers))
+    // The deposit and invoice date the bill was sent with (links sent before
+    // they were carried show no deposit and today's date).
+    const { bytes: pdfBytes, fileName } = await buildInvoicePdf(
+      rows,
+      claims.startDate,
+      claims.endDate,
+      requestOrigin(req.headers),
+      {
+        deposits: claims.deposit ? { [String(claims.customerId)]: claims.deposit } : {},
+        invoiceDate: claims.invoiceDate
+      }
+    )
     res.setHeader('Content-Type', 'application/pdf')
     res.setHeader('Content-Disposition', `inline; filename="${fileName}"`)
     res.setHeader('Content-Length', pdfBytes.length)

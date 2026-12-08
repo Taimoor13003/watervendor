@@ -2,6 +2,8 @@ import type { NextApiRequest, NextApiResponse } from 'next/types'
 import { requireInvoiceAuth } from 'src/lib/require-invoice-auth'
 import { requestOrigin } from 'src/lib/invoice-link'
 import { buildInvoicePdf, loadInvoiceRows } from 'src/lib/invoice-pdf'
+import { depositsFromParam } from 'src/lib/invoice-deposit'
+import { parseInvoiceDate } from 'src/lib/invoice-date'
 
 const parseDate = (value: unknown) => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
@@ -37,7 +39,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const rows = await loadInvoiceRows(customerIds, startDate, endDate)
     if (!rows.length) return res.status(404).json({ error: 'No invoiceable orders found' })
 
-    const { bytes: pdfBytes, fileName } = await buildInvoicePdf(rows, startDate, endDate, requestOrigin(req.headers))
+    // The deposit and invoice date typed in on the invoice screen, as on the printout.
+    const { bytes: pdfBytes, fileName } = await buildInvoicePdf(rows, startDate, endDate, requestOrigin(req.headers), {
+      deposits: depositsFromParam(typeof req.query.deposits === 'string' ? req.query.deposits : ''),
+      invoiceDate: parseInvoiceDate(req.query.invoicedate)
+    })
     res.setHeader('Content-Type', 'application/pdf')
     res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`)
     res.setHeader('Content-Length', pdfBytes.length)

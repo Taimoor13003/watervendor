@@ -19,6 +19,8 @@ import { GlobalStyles } from '@mui/material'
 import { formatDisplayDate } from 'src/lib/display-date'
 import { firebaseAuth } from 'src/services/firebase.service'
 import { depositsFromParam } from 'src/lib/invoice-deposit'
+import { formatInvoiceDate, parseInvoiceDate } from 'src/lib/invoice-date'
+import { businessToday } from 'src/lib/calendar-date'
 import { InvoiceAmountDue, InvoiceDepositSection } from 'src/views/apps/invoice/InvoiceDepositSection'
 
 const MUITableCell = styled(TableCell)(({ theme }) => ({
@@ -122,6 +124,11 @@ const PrintPage: React.FC = () => {
   const deposits = useMemo(
     () => depositsFromParam(isClientReady ? (query.deposits as string) || urlParams.get('deposits') : ''),
     [isClientReady, query.deposits, urlParams]
+  )
+  // The date to print on the invoices, picked on the invoice screen; today in Pakistan otherwise.
+  const invoiceDateText = formatInvoiceDate(
+    parseInvoiceDate(isClientReady ? (query.invoicedate as string) || urlParams.get('invoicedate') : '') ||
+      businessToday()
   )
 
   const [data, setData] = useState<Record<string, any[]>>({})
@@ -411,7 +418,7 @@ const PrintPage: React.FC = () => {
 
               {/* Same order as the desktop RMS invoice: date, account, then our invoice number. */}
               <Typography className='inv-date' sx={{ mt: 2 }}>
-                <b>Date: {format(new Date(), 'EEEE, dd MMMM, yyyy')}</b>
+                <b>Date: {invoiceDateText}</b>
               </Typography>
               <Typography className='inv-meta' variant='body2'>
                 Account #: {first.accountno}

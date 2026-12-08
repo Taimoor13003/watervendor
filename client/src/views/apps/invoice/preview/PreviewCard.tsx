@@ -13,11 +13,12 @@ import CardContent from '@mui/material/CardContent'
 import { useTheme } from '@mui/material/styles'
 import TableContainer from '@mui/material/TableContainer'
 import TableCell from '@mui/material/TableCell'
-import { format } from 'date-fns'
 import Image from 'next/image'
 import { formatDisplayDate } from 'src/lib/display-date'
 import { SingleInvoiceType } from 'src/types/apps/invoiceTypes'
 import { InvoiceDeposit } from 'src/lib/invoice-deposit'
+import { formatInvoiceDate } from 'src/lib/invoice-date'
+import { businessToday } from 'src/lib/calendar-date'
 import { InvoiceAmountDue, InvoiceDepositSection } from 'src/views/apps/invoice/InvoiceDepositSection'
 
 interface PreviewCardProps {
@@ -26,9 +27,11 @@ interface PreviewCardProps {
   invoiceNumber?: string
   // A new customer's bottle deposit, typed in on the invoice screen.
   deposit?: InvoiceDeposit | null
+  // The date printed on the invoice ("yyyy-MM-dd"); today in Pakistan by default.
+  invoiceDate?: string | null
 }
 
-const PreviewCard: React.FC<PreviewCardProps> = ({ data, invoiceNumber = '—', deposit = null }) => {
+const PreviewCard: React.FC<PreviewCardProps> = ({ data, invoiceNumber = '—', deposit = null, invoiceDate = null }) => {
   const theme = useTheme()
 
   const datanew = Array.isArray(data) ? data : []
@@ -57,7 +60,7 @@ const PreviewCard: React.FC<PreviewCardProps> = ({ data, invoiceNumber = '—', 
     if (!dateString) return 'N/A'
     return formatDisplayDate(dateString, 'N/A')
   }
-  const currentDate = format(new Date(), 'EEEE, dd MMMM, yyyy')
+  const currentDate = formatInvoiceDate(invoiceDate || businessToday())
 
   const totalAmountDue = datanew.reduce((total: number, item) => {
     return total + getLineTotal(item)

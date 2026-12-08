@@ -16,6 +16,7 @@ import CustomTextField from 'src/@core/components/mui/text-field'
 import { firebaseAuth } from 'src/services/firebase.service'
 import { normalizeWhatsAppNumber, openWhatsAppChat } from 'src/lib/whatsapp'
 import { apiErrorMessage } from 'src/lib/api-error'
+import { InvoiceDeposit } from 'src/lib/invoice-deposit'
 
 // Sends the bills of every selected customer one after another. A wa.me /
 // WhatsApp Web link can only open a chat with the text filled in, so the
@@ -24,7 +25,8 @@ import { apiErrorMessage } from 'src/lib/api-error'
 // next, whose message is already prepared (opening a tab after waiting on the
 // network would be blocked by the browser).
 
-export type BulkWhatsAppCustomer = { customerId: number; name: string }
+// deposit: a new customer's bottle deposit typed in on the invoice screen.
+export type BulkWhatsAppCustomer = { customerId: number; name: string; deposit?: InvoiceDeposit | null }
 
 type Prepared =
   | { state: 'loading' }
@@ -39,9 +41,11 @@ interface Props {
   customers: BulkWhatsAppCustomer[]
   startDate: string
   endDate: string
+  // The date printed on every bill in the run ("yyyy-MM-dd"); today in Pakistan when not given.
+  invoiceDate?: string | null
 }
 
-const BulkWhatsAppDialog = ({ open, onClose, customers, startDate, endDate }: Props) => {
+const BulkWhatsAppDialog = ({ open, onClose, customers, startDate, endDate, invoiceDate }: Props) => {
   const [index, setIndex] = useState(0)
   const [prepared, setPrepared] = useState<Record<number, Prepared>>({})
   const [outcomes, setOutcomes] = useState<Record<number, Outcome>>({})
@@ -54,7 +58,7 @@ const BulkWhatsAppDialog = ({ open, onClose, customers, startDate, endDate }: Pr
     setPrepared({})
     setOutcomes({})
     requested.current = new Set()
-  }, [open, startDate, endDate])
+  }, [open, startDate, endDate, invoiceDate])
 
   const finished = index >= customers.length
   const current = finished ? null : customers[index]
@@ -64,14 +68,20 @@ const BulkWhatsAppDialog = ({ open, onClose, customers, startDate, endDate }: Pr
   useEffect(() => {
     if (!open) return
 
-    const prepare = async (customerId: number) => {
+    const prepare = async ({ customerId, deposit }: BulkWhatsAppCustomer) => {
       if (requested.current.has(customerId)) return
       requested.current.add(customerId)
       setPrepared(all => ({ ...all, [customerId]: { state: 'loading' } }))
       try {
         const idToken = await firebaseAuth.currentUser?.getIdToken()
         const resp = await axios.get('/api/invoice/whatsapp', {
-          params: { customerid: customerId, startdate: startDate, enddate: endDate },
+          params: {
+            customerid: customerId,
+            startdate: startDate,
+            enddate: endDate,
+            ...(deposit ? { deposit: `${deposit.bottles}:${deposit.rate}` } : {}),
+            ...(invoiceDate ? { invoicedate: invoiceDate } : {})
+          },
           headers: idToken ? { Authorization: `Bearer ${idToken}` } : undefined
         })
         setPrepared(all => ({
@@ -93,8 +103,8 @@ const BulkWhatsAppDialog = ({ open, onClose, customers, startDate, endDate }: Pr
       }
     }
 
-    customers.slice(index, index + 2).forEach(customer => prepare(customer.customerId))
-  }, [open, index, customers, startDate, endDate, prepared])
+    customers.slice(index, index + 2).forEach(customer => prepare(customer))
+  }, [open, index, customers, startDate, endDate, invoiceDate, prepared])
 
   const entry = current ? prepared[current.customerId] : undefined
   const ready = entry?.state === 'ready' ? entry : null

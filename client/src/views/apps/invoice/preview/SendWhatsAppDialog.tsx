@@ -14,6 +14,7 @@ import CustomTextField from 'src/@core/components/mui/text-field'
 import { firebaseAuth } from 'src/services/firebase.service'
 import { normalizeWhatsAppNumber, openWhatsAppChat } from 'src/lib/whatsapp'
 import { apiErrorMessage } from 'src/lib/api-error'
+import { InvoiceDeposit } from 'src/lib/invoice-deposit'
 
 interface Props {
   open: boolean
@@ -21,9 +22,14 @@ interface Props {
   customerId: string | null
   startDate: any
   endDate: any
+  // Typed in on the invoice screen: carried in the message and the PDF link.
+  deposit?: InvoiceDeposit | null
+  invoiceDate?: string | null
 }
 
-const SendWhatsAppDialog = ({ open, onClose, customerId, startDate, endDate }: Props) => {
+const SendWhatsAppDialog = ({ open, onClose, customerId, startDate, endDate, deposit, invoiceDate }: Props) => {
+  const depositParam = deposit ? `${deposit.bottles}:${deposit.rate}` : ''
+
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [customerName, setCustomerName] = useState<string | null>(null)
@@ -42,7 +48,13 @@ const SendWhatsAppDialog = ({ open, onClose, customerId, startDate, endDate }: P
       try {
         const idToken = await firebaseAuth.currentUser?.getIdToken()
         const resp = await axios.get('/api/invoice/whatsapp', {
-          params: { customerid: customerId, startdate: startDate, enddate: endDate },
+          params: {
+            customerid: customerId,
+            startdate: startDate,
+            enddate: endDate,
+            ...(depositParam ? { deposit: depositParam } : {}),
+            ...(invoiceDate ? { invoicedate: invoiceDate } : {})
+          },
           headers: idToken ? { Authorization: `Bearer ${idToken}` } : undefined
         })
         if (!active) return
@@ -63,7 +75,7 @@ const SendWhatsAppDialog = ({ open, onClose, customerId, startDate, endDate }: P
     return () => {
       active = false
     }
-  }, [open, customerId, startDate, endDate])
+  }, [open, customerId, startDate, endDate, depositParam, invoiceDate])
 
   const normalized = normalizeWhatsAppNumber(number) || number.replace(/\D/g, '')
   const canSend = Boolean(normalized) && Boolean(message)

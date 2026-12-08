@@ -1,3 +1,5 @@
+import { InvoiceDeposit, depositTotal } from 'src/lib/invoice-deposit'
+
 // Customer numbers are stored the way staff typed them ("0321-243-7500",
 // "0300-9257897", "111-742-737"). WhatsApp needs digits in international form,
 // so local Pakistani mobile numbers are converted and anything unrecognised is
@@ -74,6 +76,8 @@ export type InvoiceMessageInput = {
   bottlesDelivered: number
   bottlesReturned: number
   totalAmount: number
+  // A new customer's refundable bottle deposit, added to the amount due.
+  deposit?: InvoiceDeposit | null
   pdfUrl?: string | null
 }
 
@@ -86,9 +90,12 @@ export const buildInvoiceWhatsAppMessage = ({
   bottlesDelivered,
   bottlesReturned,
   totalAmount,
+  deposit,
   pdfUrl
 }: InvoiceMessageInput) => {
   const greeting = customerName ? `Dear ${customerName},` : 'Dear customer,'
+  const rupees = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const depositAmount = deposit ? depositTotal(deposit) : 0
 
   return [
     greeting,
@@ -99,7 +106,11 @@ export const buildInvoiceWhatsAppMessage = ({
     accountNo ? `Account No: ${accountNo}` : null,
     `Bottles delivered: ${bottlesDelivered}`,
     `Bottles returned: ${bottlesReturned}`,
-    `Total amount due: Rs ${totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    deposit ? `Water bill: Rs ${rupees(totalAmount)}` : null,
+    deposit
+      ? `Bottle deposit (fully refundable): ${deposit.bottles} x Rs ${rupees(deposit.rate)} = Rs ${rupees(depositAmount)}`
+      : null,
+    `Total amount due: Rs ${rupees(totalAmount + depositAmount)}`,
     pdfUrl ? '' : null,
     pdfUrl ? `Download your invoice (PDF): ${pdfUrl}` : null,
     '',

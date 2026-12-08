@@ -4,6 +4,9 @@ import { requireInvoiceAuth } from 'src/lib/require-invoice-auth'
 import { issueInvoiceNumber } from 'src/lib/invoice-numbering'
 import { buildInvoiceWhatsAppMessage, buildWhatsAppLink, dueBillingPeriod, normalizeWhatsAppNumber } from 'src/lib/whatsapp'
 import { createInvoiceLinkToken, requestOrigin } from 'src/lib/invoice-link'
+import { parseDeposit } from 'src/lib/invoice-deposit'
+import { parseInvoiceDate } from 'src/lib/invoice-date'
+import { businessToday } from 'src/lib/calendar-date'
 
 const parseCalendarDate = (value: unknown) => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
@@ -33,6 +36,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const customerId = Number(req.query.customerid)
   const rangeStart = parseCalendarDate(req.query.startdate)
   const rangeEnd = parseCalendarDate(req.query.enddate)
+  // A new customer's bottle deposit ("bottles:rate") and the date to print on
+  // the bill, both typed in on the invoice screen and not saved anywhere.
+  const [depositBottles = '', depositRate = ''] = (typeof req.query.deposit === 'string' ? req.query.deposit : '').split(':')
+  const deposit = parseDeposit(depositBottles, depositRate)
+  const invoiceDate = parseInvoiceDate(req.query.invoicedate) || businessToday()
 
   if (!Number.isInteger(customerId) || customerId <= 0) {
     return res.status(400).json({ error: 'A valid customer is required' })
@@ -118,7 +126,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const origin = requestOrigin(req.headers)
     const invoiceNo = Number(/\d+$/.exec(invoiceNumber || '')?.[0]) || undefined
     const pdfUrl = origin
-      ? `${origin}/api/invoice/share?t=${createInvoiceLinkToken({ customerId, startDate: rangeStart, endDate: rangeEnd, invoiceNo })}`
+      ? `${origin}/api/invoice/share?t=${createInvoiceLinkToken({
+          customerId,
+          startDate: rangeStart,
+          endDate: rangeEnd,
+          invoiceNo,
+          deposit: deposit || undefined,
+          invoiceDate
+        })}`
       : null
 
     // Name only the months still due, not the whole Sales Period: a customer
@@ -134,6 +149,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       bottlesDelivered,
       bottlesReturned,
       totalAmount,
+      deposit,
       pdfUrl
     })
 

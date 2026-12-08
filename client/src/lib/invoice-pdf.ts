@@ -4,6 +4,9 @@ import { jsPDF } from 'jspdf'
 import { Prisma } from '@prisma/client'
 import prisma from 'src/lib/prisma'
 import { issueInvoiceNumbers } from 'src/lib/invoice-numbering'
+import { InvoiceDeposit, depositTotal } from 'src/lib/invoice-deposit'
+import { formatInvoiceDate } from 'src/lib/invoice-date'
+import { businessToday } from 'src/lib/calendar-date'
 
 // One PDF for both the in-app Download button and the link sent to customers on
 // WhatsApp, laid out like the printed invoice (and the desktop RMS invoice).
@@ -128,21 +131,23 @@ const amountFor = (row: InvoiceRow) =>
   Number(row.orderamount ?? Number(row.orderqty || 0) * Number(row.rate_per_bottle || 0))
 const money = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-
-// "Monday, 20 October, 2026" in Karachi time, as on the printed invoice.
-const issueDate = (now = new Date()) => {
-  const karachi = new Date(now.getTime() + 5 * 60 * 60 * 1000)
-
-  return `${DAYS[karachi.getUTCDay()]}, ${String(karachi.getUTCDate()).padStart(2, '0')} ${MONTHS[karachi.getUTCMonth()]}, ${karachi.getUTCFullYear()}`
-}
+// What the invoice screen adds to a bill without saving it: a new customer's
+// bottle deposit (by customer id) and the date printed on the invoice, which is
+// today in Pakistan when none was picked.
+export type InvoicePdfOptions = { deposits?: Record<string, InvoiceDeposit>; invoiceDate?: string | null }
 
 const FOOTER = 'Plot # C-3-28 Block-B Korangi Industrial Area, Karachi. Cell: 0300-2734089 - 0332-4422385 Ph: 021-3515-1000'
 
 // Returns the PDF and a file name: the invoice number for one customer,
 // "Invoices.pdf" for several.
-export const buildInvoicePdf = async (rows: InvoiceRow[], startDate: string, endDate: string, origin?: string) => {
+export const buildInvoicePdf = async (
+  rows: InvoiceRow[],
+  startDate: string,
+  endDate: string,
+  origin?: string,
+  { deposits = {}, invoiceDate }: InvoicePdfOptions = {}
+) => {
+  const dateLine = `Date: ${formatInvoiceDate(invoiceDate || businessToday())}`
   const [logos, invoiceNumbers] = await Promise.all([loadLogos(origin), issueInvoiceNumbers(rows, startDate, endDate)])
   const customerCount = new Set(rows.map(row => row.customerid)).size
   const fileName = customerCount === 1 ? `${invoiceNumbers[String(rows[0].customerid)]}.pdf` : 'Invoices.pdf'
@@ -215,7 +220,7 @@ export const buildInvoicePdf = async (rows: InvoiceRow[], startDate: string, end
 
     y += 9
     pdf.setFont('helvetica', 'bold')
-    pdf.text(`Date: ${issueDate()}`, margin, y)
+    pdf.text(dateLine, margin, y)
     pdf.setFont('helvetica', 'normal')
     pdf.setFontSize(9)
     y += 5
@@ -268,20 +273,72 @@ export const buildInvoicePdf = async (rows: InvoiceRow[], startDate: string, end
     pdf.text(money(totalAmount), col.total, y, { align: 'right' })
     pdf.line(margin, y + 3, right, y + 3)
 
+    // A new customer's bottle deposit, under the water bill, as on the printed
+    // invoice (InvoiceDepositSection).
+    const deposit = deposits[String(first.customerid)]
+    if (deposit) {
+      if (y > pageHeight - 70) {
+        drawFooter()
+        pdf.addPage()
+        y = 10
+      }
+      y += 10
+      pdf.setLineWidth(0.3)
+      pdf.rect(margin, y, right - margin, 9)
+      pdf.setFont('helvetica', 'bold')
+      pdf.setFontSize(10)
+      pdf.text('DEPOSIT DETAILS', pageWidth / 2, y + 6, { align: 'center', charSpace: 1.5 })
+      y += 16
+      pdf.setFontSize(9)
+      pdf.text('Description', col.date, y)
+      pdf.text('No. of Bottles', col.returned, y, { align: 'right' })
+      pdf.text('Rate', col.rate, y, { align: 'right' })
+      pdf.text('Total', col.total, y, { align: 'right' })
+      pdf.setLineWidth(0.5)
+      pdf.line(margin, y + 2, right, y + 2)
+      y += 7
+      pdf.setFont('helvetica', 'normal')
+      pdf.setFontSize(10)
+      pdf.text('Bottle deposit', col.date, y)
+      pdf.text(String(deposit.bottles), col.returned, y, { align: 'right' })
+      pdf.text(money(deposit.rate), col.rate, y, { align: 'right' })
+      pdf.text(money(depositTotal(deposit)), col.total, y, { align: 'right' })
+      y += 6
+      pdf.setLineWidth(0.6)
+      pdf.line(margin, y - 3.5, right, y - 3.5)
+      y += 2
+      pdf.setFont('helvetica', 'bold')
+      pdf.text('TOTAL DEPOSIT', col.date, y)
+      pdf.text(String(deposit.bottles), col.returned, y, { align: 'right' })
+      pdf.text(money(depositTotal(deposit)), col.total, y, { align: 'right' })
+      pdf.line(margin, y + 3, right, y + 3)
+      y += 8
+      pdf.setFont('helvetica', 'italic')
+      pdf.text('Total deposit is fully refundable.', margin, y)
+    }
+
     // A bill reopened from its WhatsApp link after the customer paid it.
     const paid = invoiceRows.every(row => row.ispaymentreceived)
 
-    // "Total amount due is Rs.3,740.00 only." with the amount in bold.
-    y += 11
+    // "Total amount due is Rs.3,740.00 only." with the amount in bold. With a
+    // deposit the amount includes it and the line says how it adds up.
+    y += deposit ? 9 : 11
     pdf.setFont('helvetica', 'normal')
     const lead = paid ? 'Total amount paid is Rs.' : 'Total amount due is Rs.'
+    const amountDue = money(totalAmount + (deposit ? depositTotal(deposit) : 0))
     pdf.text(lead, margin, y)
     let x = margin + pdf.getTextWidth(lead) + 0.3
     pdf.setFont('helvetica', 'bold')
-    pdf.text(money(totalAmount), x, y)
-    x += pdf.getTextWidth(money(totalAmount))
+    pdf.text(amountDue, x, y)
+    x += pdf.getTextWidth(amountDue)
     pdf.setFont('helvetica', 'normal')
-    pdf.text(' only.', x, y)
+    pdf.text(
+      deposit
+        ? ` only (water Rs.${money(totalAmount)} + refundable deposit Rs.${money(depositTotal(deposit))}).`
+        : ' only.',
+      x,
+      y
+    )
     pdf.text('Thank you.', margin, y + 9)
     if (paid) {
       pdf.setFont('helvetica', 'bold')

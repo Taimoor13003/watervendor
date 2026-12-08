@@ -23,11 +23,21 @@ interface Props {
   endDate: any
   // A new customer's bottle deposit, printed on the invoice.
   deposit?: InvoiceDeposit | null
+  // The date printed on the invoice ("yyyy-MM-dd"); today in Pakistan when not given.
+  invoiceDate?: string | null
   toggleAddPaymentDrawer: () => void
   toggleSendInvoiceDrawer: () => void
 }
 
-const PreviewActions = ({ id, startDate, endDate, deposit, toggleSendInvoiceDrawer, toggleAddPaymentDrawer }: Props) => {
+const PreviewActions = ({
+  id,
+  startDate,
+  endDate,
+  deposit,
+  invoiceDate,
+  toggleSendInvoiceDrawer,
+  toggleAddPaymentDrawer
+}: Props) => {
   const [whatsAppOpen, setWhatsAppOpen] = useState(false)
   const [savingPayment, setSavingPayment] = useState(false)
   const router = useRouter()
@@ -59,7 +69,14 @@ const PreviewActions = ({ id, startDate, endDate, deposit, toggleSendInvoiceDraw
   const downloadInvoice = async () => {
     const idToken = await firebaseAuth.currentUser?.getIdToken()
     const response = await axios.get('/api/invoice/pdf', {
-      params: { customerid: id, startdate: startDate, enddate: endDate },
+      params: {
+        customerid: id,
+        startdate: startDate,
+        enddate: endDate,
+        // The PDF matches the invoice on screen: its deposit and date.
+        ...(deposit && id ? { deposits: depositsToParam({ [id]: deposit }) } : {}),
+        ...(invoiceDate ? { invoicedate: invoiceDate } : {})
+      },
       responseType: 'blob',
       headers: idToken ? { Authorization: `Bearer ${idToken}` } : undefined
     })
@@ -94,7 +111,7 @@ const PreviewActions = ({ id, startDate, endDate, deposit, toggleSendInvoiceDraw
           // color='secondary'
           href={`/apps/invoice/print/?customerid=${id}&startdate=${startDate}&enddate=${endDate}${
             deposit && id ? `&deposits=${depositsToParam({ [id]: deposit })}` : ''
-          }`}
+          }${invoiceDate ? `&invoicedate=${invoiceDate}` : ''}`}
         >
           Print
         </Button>
@@ -152,6 +169,8 @@ const PreviewActions = ({ id, startDate, endDate, deposit, toggleSendInvoiceDraw
         customerId={id}
         startDate={startDate}
         endDate={endDate}
+        deposit={deposit}
+        invoiceDate={invoiceDate}
       />
     </Card>
   )

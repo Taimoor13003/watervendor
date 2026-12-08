@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from 'react'
 import Grid from '@mui/material/Grid'
 import Button from '@mui/material/Button'
 import Alert from '@mui/material/Alert'
+import Box from '@mui/material/Box'
+import DatePicker from 'react-datepicker'
 import axios from 'axios'
 import { useRouter } from 'next/router'
 import DatePickerWrapper from 'src/@core/styles/libs/react-datepicker'
@@ -13,6 +15,9 @@ import { firebaseAuth } from 'src/services/firebase.service'
 import BulkWhatsAppDialog from 'src/views/orders/table/BulkWhatsAppDialog'
 import DepositInputCard, { DepositInput } from 'src/views/apps/invoice/preview/DepositInputCard'
 import { depositsToParam, parseDeposit } from 'src/lib/invoice-deposit'
+import CustomTextField from 'src/@core/components/mui/text-field'
+import { DISPLAY_DATE_FORMAT } from 'src/lib/display-date'
+import { businessToday, businessTodayDate, toCalendarDateString } from 'src/lib/calendar-date'
 
 const NO_DEPOSIT: DepositInput = { bottles: '', rate: '' }
 
@@ -32,6 +37,12 @@ const InvoiceAdd: React.FC = () => {
       ),
     [depositInputs]
   )
+
+  // The date printed on these invoices: today in Pakistan, or another day for a
+  // customer who wants the bill dated earlier or later. Not saved; it goes on
+  // the screen, Print, Download and the WhatsApp PDF.
+  const [invoiceDay, setInvoiceDay] = useState<Date | null>(() => businessTodayDate())
+  const invoiceDate = toCalendarDateString(invoiceDay) || businessToday()
 
   // parse out all IDs from the `?customerid=` param (it may be "905,1723" etc)
   const bulkIds = useMemo(
@@ -103,7 +114,8 @@ const InvoiceAdd: React.FC = () => {
       `/apps/invoice/print?customerids=${invoiceCustomerIds.join(',')}` +
         `&startdate=${encodeURIComponent(startDate as string)}` +
         `&enddate=${encodeURIComponent(endDate as string)}` +
-        (depositsParam ? `&deposits=${depositsParam}` : '')
+        (depositsParam ? `&deposits=${depositsParam}` : '') +
+        `&invoicedate=${invoiceDate}`
     )
   }
 
@@ -112,9 +124,10 @@ const InvoiceAdd: React.FC = () => {
     () =>
       invoiceCustomerIds.map(id => ({
         customerId: Number(id),
-        name: customerNames[id] || `Customer ${id}`
+        name: customerNames[id] || `Customer ${id}`,
+        deposit: deposits[id]
       })),
-    [invoiceCustomerIds, customerNames]
+    [invoiceCustomerIds, customerNames, deposits]
   )
 
   if (loading) {
@@ -141,18 +154,28 @@ const InvoiceAdd: React.FC = () => {
 
   return (
     <DatePickerWrapper sx={{ '& .react-datepicker-wrapper': { width: 'auto' } }}>
-      <Button variant='contained' onClick={handleBulkPrint} disabled={!invoiceCustomerIds.length} sx={{ mb: 4, ml: 2 }}>
-        Print {invoiceCustomerIds.length} Invoice{invoiceCustomerIds.length === 1 ? '' : 's'}
-      </Button>
-      <Button
-        variant='contained'
-        color='success'
-        onClick={() => setWhatsAppOpen(true)}
-        disabled={!invoiceCustomerIds.length}
-        sx={{ mb: 4, ml: 2 }}
-      >
-        Send {invoiceCustomerIds.length} on WhatsApp
-      </Button>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 2, mb: 4, ml: 2 }}>
+        <Box sx={{ width: 200 }}>
+          <DatePicker
+            selected={invoiceDay}
+            onChange={(date: Date | null) => setInvoiceDay(date || businessTodayDate())}
+            dateFormat={DISPLAY_DATE_FORMAT}
+            popperPlacement='bottom-start'
+            customInput={<CustomTextField fullWidth label='Invoice Date' id='invoice-date' />}
+          />
+        </Box>
+        <Button variant='contained' onClick={handleBulkPrint} disabled={!invoiceCustomerIds.length}>
+          Print {invoiceCustomerIds.length} Invoice{invoiceCustomerIds.length === 1 ? '' : 's'}
+        </Button>
+        <Button
+          variant='contained'
+          color='success'
+          onClick={() => setWhatsAppOpen(true)}
+          disabled={!invoiceCustomerIds.length}
+        >
+          Send {invoiceCustomerIds.length} on WhatsApp
+        </Button>
+      </Box>
 
       {customersWithoutInvoices.length > 0 ? (
         <Alert severity='info' sx={{ mb: 4, ml: 2 }}>
@@ -168,7 +191,12 @@ const InvoiceAdd: React.FC = () => {
             {Array.isArray(invoiceData[id]) && invoiceData[id].length > 0 ? (
               <>
                 <Grid item xl={9} md={8} xs={12}>
-                  <PreviewCard data={invoiceData[id]} invoiceNumber={invoiceNumbers[id]} deposit={deposits[id]} />
+                  <PreviewCard
+                    data={invoiceData[id]}
+                    invoiceNumber={invoiceNumbers[id]}
+                    deposit={deposits[id]}
+                    invoiceDate={invoiceDate}
+                  />
                 </Grid>
                 <Grid item xl={3} md={4} xs={12}>
                   <PreviewActions
@@ -176,6 +204,7 @@ const InvoiceAdd: React.FC = () => {
                     startDate={startDate}
                     endDate={endDate}
                     deposit={deposits[id]}
+                    invoiceDate={invoiceDate}
                     toggleAddPaymentDrawer={() => {
                       /*…*/
                     }}
@@ -201,6 +230,7 @@ const InvoiceAdd: React.FC = () => {
         customers={whatsAppCustomers}
         startDate={typeof startDate === 'string' ? startDate : ''}
         endDate={typeof endDate === 'string' ? endDate : ''}
+        invoiceDate={invoiceDate}
       />
     </DatePickerWrapper>
   )
