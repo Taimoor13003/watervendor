@@ -29,8 +29,11 @@ export const buildMailtoLink = (to: string, subject: string, body: string) =>
     .map(encodeURIComponent)
     .join(',')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\r?\n/g, '\r\n'))}`
 
-/** Outlook on the web (Microsoft 365 / outlook.com accounts). */
+/** Outlook on the web for a personal Microsoft account (hotmail.com,
+ *  outlook.com, live.com), which is what Rivielle sends from. The office.com
+ *  address is only for work accounts: a hotmail account lands on its inbox
+ *  there and the new email is lost. */
 export const buildOutlookWebLink = (to: string, subject: string, body: string) =>
-  `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(
+  `https://outlook.live.com/mail/0/deeplink/compose?to=${encodeURIComponent(
     recipients(to, ';')
   )}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`

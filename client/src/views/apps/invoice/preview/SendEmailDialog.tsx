@@ -125,8 +125,9 @@ const SendEmailDialog = ({ open, onClose, customerId, startDate, endDate, deposi
             />
 
             <Alert severity='info'>
-              Outlook opens a new email with all of this filled in, including a private link to the invoice PDF (valid
-              for 90 days). Press Send there to deliver it.
+              Open in Outlook opens a new email in Outlook (riviellewater@hotmail.com) with all of this filled in,
+              including a private link to the invoice PDF (valid for 90 days). Press Send there to deliver it. Email
+              program uses the email app set up on this computer, if there is one.
             </Alert>
           </Box>
         ) : null}
@@ -138,16 +139,16 @@ const SendEmailDialog = ({ open, onClose, customerId, startDate, endDate, deposi
         <Button
           variant='outlined'
           disabled={!canSend || loading}
-          onClick={() => window.open(buildOutlookWebLink(to, subject, message), '_blank', 'noopener')}
+          onClick={() => {
+            window.location.href = buildMailtoLink(to, subject, message)
+          }}
         >
-          Outlook on the web
+          Email program
         </Button>
         <Button
           variant='contained'
           disabled={!canSend || loading}
-          onClick={() => {
-            window.location.href = buildMailtoLink(to, subject, message)
-          }}
+          onClick={() => window.open(buildOutlookWebLink(to, subject, message), '_blank', 'noopener')}
         >
           Open in Outlook
         </Button>

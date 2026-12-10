@@ -30,18 +30,35 @@ const MUITableCell = styled(TableCell)(({ theme }) => ({
 }))
 
 // Paper invoices go on Rivielle letterhead, which already carries the logos at
-// the top and the address band at the bottom. The page margins keep every
-// sheet's text inside the blank part of the letterhead (a long invoice runs on
-// to a second sheet instead of under the address band), and the type follows
-// the desktop RMS invoice: small black serif text with bold sans headings.
-// Screen, Download and the WhatsApp PDF are unchanged.
+// the top and the address band at the bottom. Each sheet keeps its text inside
+// the blank part of the letterhead (a long invoice runs on to a second sheet
+// instead of under the address band), and the type follows the desktop RMS
+// invoice: small black serif text with bold sans headings. Screen, Download
+// and the WhatsApp PDF are unchanged.
+//
+// That space is made by the page itself, not by @page margins: Chrome drops
+// @page margins as soon as the print dialog's Margins is anything but Default,
+// and it remembers the last choice (the Delivery Tickets print uses none), so
+// the invoice came out at the very top edge of the sheet. The sheet table's
+// header and footer rows are blank spacers Chrome repeats on every sheet.
+const LETTERHEAD_TOP = '46mm'
+const LETTERHEAD_BOTTOM = '34mm'
+const SIDE_MARGIN = '14mm'
 const SERIF = '"Times New Roman", Times, serif'
 const SANS = 'Arial, Helvetica, sans-serif'
 const printStyles = {
-  '@page': { size: 'A4', margin: '46mm 14mm 34mm 14mm' },
+  '@page': { size: 'A4', margin: 0 },
+  '.inv-sheet': { width: '100%', borderCollapse: 'collapse', borderSpacing: 0 },
+  '.inv-sheet > tbody > tr > td': { padding: 0, verticalAlign: 'top' },
+  '.inv-sheet > thead, .inv-sheet > tfoot': { display: 'none' },
   '@media print': {
     'html, body': { margin: 0, padding: 0, backgroundColor: '#fff' },
-    '.invoice-print': { padding: '0 !important' },
+    '.invoice-print': { padding: `0 ${SIDE_MARGIN} !important` },
+    '.inv-sheet > thead': { display: 'table-header-group' },
+    '.inv-sheet > tfoot': { display: 'table-footer-group' },
+    '.inv-sheet > thead td, .inv-sheet > tfoot td': { padding: 0, border: 'none' },
+    '.inv-sheet-top': { height: LETTERHEAD_TOP },
+    '.inv-sheet-bottom': { height: LETTERHEAD_BOTTOM },
     // Two classes, so this beats MUI's own one-class font and colour rules.
     '.invoice-print .invoice-block, .invoice-print .invoice-block *': {
       color: '#000 !important',
@@ -77,7 +94,11 @@ const printStyles = {
     // Desktop row spacing, so a month of daily deliveries fits on one sheet.
     '.invoice-print .inv-table th, .invoice-print .inv-table td': { padding: '1pt 4pt !important', lineHeight: 1.2 },
     '.invoice-print .inv-table tr': { breakInside: 'avoid' },
-    '.invoice-print .inv-total td, .invoice-print .inv-total td *': { fontFamily: SANS, fontSize: '11pt', fontWeight: 700 },
+    '.invoice-print .inv-total td, .invoice-print .inv-total td *': {
+      fontFamily: SANS,
+      fontSize: '11pt',
+      fontWeight: 700
+    },
     '.invoice-print .inv-note': { breakInside: 'avoid', marginTop: '6pt !important' },
     '.invoice-print .inv-note, .invoice-print .inv-note *': { fontSize: '9.5pt' },
     '.invoice-print .inv-note b': { fontFamily: SANS, fontWeight: 700 },
@@ -291,8 +312,7 @@ const PrintPage: React.FC = () => {
     }
   }
   // Amounts print like the desktop invoice: 1,320.00
-  const money = (value: number) =>
-    value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const money = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const getLineTotal = (row: any) => {
     if (row.orderamount !== null && row.orderamount !== undefined) return Number(row.orderamount)
 
@@ -355,153 +375,186 @@ const PrintPage: React.FC = () => {
               className='invoice-block'
               data-account={invoiceNumber}
             >
-              {/* HEADER WITH LOGOS. Invoices are printed on Rivielle letterhead
+              <table className='inv-sheet'>
+                <thead>
+                  <tr>
+                    <td>
+                      <div className='inv-sheet-top' />
+                    </td>
+                  </tr>
+                </thead>
+                <tfoot>
+                  <tr>
+                    <td>
+                      <div className='inv-sheet-bottom' />
+                    </td>
+                  </tr>
+                </tfoot>
+                <tbody>
+                  <tr>
+                    <td>
+                      {/* HEADER WITH LOGOS. Invoices are printed on Rivielle letterhead
                   that already carries these marks, so the header is left off
                   paper (the page margin keeps the details below the
                   letterhead). The screen, Download and WhatsApp PDFs keep it. */}
-              <Grid
-                container
-                className='invoice-logos'
-                alignItems='center'
-                sx={{
-                  mb: 2,
-                  '& img': {
-                    display: 'inline-block',
-                    objectFit: 'contain',
-                    maxHeight: 100,
-                    WebkitPrintColorAdjust: 'exact'
-                  }
-                }}
-              >
-                <Grid item xs={4} textAlign='left'>
-                  <img
-                    src='/images/avatars/5.-Manfaat-ISO-22000-Bagi-Bisnis.webp'
-                    alt='ISO 22000'
-                    width={180}
-                    height={80}
-                    onLoad={onLogoLoad}
-                    onError={onLogoLoad}
-                  />
-                </Grid>
-                <Grid item xs={4} textAlign='center'>
-                  <img
-                    src='/images/avatars/output-onlinepngtools.png'
-                    alt='Rivielle - The Premium Drinking Water'
-                    width={240}
-                    height={105}
-                    onLoad={onLogoLoad}
-                    onError={onLogoLoad}
-                  />
-                  <Typography variant='body2' sx={{ color: '#000' }}>
-                    Rivielle.org
-                  </Typography>
-                </Grid>
-                <Grid item xs={4} textAlign='right'>
-                  <img
-                    src='/images/avatars/pngwing.com.png'
-                    alt='Pakistan Standards'
-                    width={180}
-                    height={80}
-                    onLoad={onLogoLoad}
-                    onError={onLogoLoad}
-                  />
-                </Grid>
-              </Grid>
+                      <Grid
+                        container
+                        className='invoice-logos'
+                        alignItems='center'
+                        sx={{
+                          mb: 2,
+                          '& img': {
+                            display: 'inline-block',
+                            objectFit: 'contain',
+                            maxHeight: 100,
+                            WebkitPrintColorAdjust: 'exact'
+                          }
+                        }}
+                      >
+                        <Grid item xs={4} textAlign='left'>
+                          <img
+                            src='/images/avatars/5.-Manfaat-ISO-22000-Bagi-Bisnis.webp'
+                            alt='ISO 22000'
+                            width={180}
+                            height={80}
+                            onLoad={onLogoLoad}
+                            onError={onLogoLoad}
+                          />
+                        </Grid>
+                        <Grid item xs={4} textAlign='center'>
+                          <img
+                            src='/images/avatars/output-onlinepngtools.png'
+                            alt='Rivielle - The Premium Drinking Water'
+                            width={240}
+                            height={105}
+                            onLoad={onLogoLoad}
+                            onError={onLogoLoad}
+                          />
+                          <Typography variant='body2' sx={{ color: '#000' }}>
+                            Rivielle.org
+                          </Typography>
+                        </Grid>
+                        <Grid item xs={4} textAlign='right'>
+                          <img
+                            src='/images/avatars/pngwing.com.png'
+                            alt='Pakistan Standards'
+                            width={180}
+                            height={80}
+                            onLoad={onLogoLoad}
+                            onError={onLogoLoad}
+                          />
+                        </Grid>
+                      </Grid>
 
-              {/* CUSTOMER INFO */}
-              <Typography className='inv-name' variant='h6' fontWeight={700}>
-                {[first.firstname, first.lastname].filter(Boolean).join(' ') || '—'}
-              </Typography>
-              <Typography className='inv-address' sx={{ whiteSpace: 'pre-line' }}>
-                {first.addressres || '—'}
-              </Typography>
+                      {/* CUSTOMER INFO */}
+                      <Typography className='inv-name' variant='h6' fontWeight={700}>
+                        {[first.firstname, first.lastname].filter(Boolean).join(' ') || '—'}
+                      </Typography>
+                      <Typography className='inv-address' sx={{ whiteSpace: 'pre-line' }}>
+                        {first.addressres || '—'}
+                      </Typography>
 
-              {/* Same order as the desktop RMS invoice: date, account, then our invoice number. */}
-              <Typography className='inv-date' sx={{ mt: 2 }}>
-                <b>Date: {invoiceDateText}</b>
-              </Typography>
-              <Typography className='inv-meta' variant='body2'>
-                Account #: {first.accountno}
-              </Typography>
-              <Typography className='inv-meta' variant='body2' sx={{ mb: 2 }}>
-                Invoice #: {invoiceNumber}
-              </Typography>
+                      {/* Same order as the desktop RMS invoice: date, account, then our invoice number. */}
+                      <Typography className='inv-date' sx={{ mt: 2 }}>
+                        <b>Date: {invoiceDateText}</b>
+                      </Typography>
+                      <Typography className='inv-meta' variant='body2'>
+                        Account #: {first.accountno}
+                      </Typography>
+                      <Typography className='inv-meta' variant='body2' sx={{ mb: 2 }}>
+                        Invoice #: {invoiceNumber}
+                      </Typography>
 
-              <Box className='inv-title' sx={{ textAlign: 'center', border: '1px solid rgba(0,0,0,0.7)', py: 1, mb: 1 }}>
-                <Typography letterSpacing={4} fontWeight={700}>
-                  INVOICE DETAILS
-                </Typography>
-              </Box>
+                      <Box
+                        className='inv-title'
+                        sx={{ textAlign: 'center', border: '1px solid rgba(0,0,0,0.7)', py: 1, mb: 1 }}
+                      >
+                        <Typography letterSpacing={4} fontWeight={700}>
+                          INVOICE DETAILS
+                        </Typography>
+                      </Box>
 
-              {/* DETAILS TABLE */}
-              {/* Compact black rows with plain bold headings, like the desktop invoice. */}
-              <Table
-                className='inv-table'
-                size='small'
-                sx={{
-                  '& th, & td': { color: '#000', borderBottom: 'none', py: 0.5 },
-                  '& th': { textTransform: 'none', letterSpacing: 0, fontSize: '0.875rem', borderBottom: '2px solid #000' }
-                }}
-              >
-                <TableHead>
-                  <TableRow>
-                    <MUITableCell>
-                      <b>Invoice Date</b>
-                    </MUITableCell>
-                    <MUITableCell align='right'>
-                      <b>Bottles Delivered</b>
-                    </MUITableCell>
-                    <MUITableCell align='right'>
-                      <b>Bottles Returned</b>
-                    </MUITableCell>
-                    <MUITableCell align='right'>
-                      <b>Rate</b>
-                    </MUITableCell>
-                    <MUITableCell align='right'>
-                      <b>Total</b>
-                    </MUITableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {rows.map((r, i) => {
-                    const amt = getLineTotal(r)
-                    return (
-                      <TableRow key={i}>
-                        <MUITableCell>{fmt(r.InvoiceDate)}</MUITableCell>
-                        <MUITableCell align='right'>{r.orderqty}</MUITableCell>
-                        <MUITableCell align='right'>{r.returnqty || 0}</MUITableCell>
-                        <MUITableCell align='right'>{money(Number(r.rate_per_bottle || 0))}</MUITableCell>
-                        <MUITableCell align='right'>{money(amt)}</MUITableCell>
-                      </TableRow>
-                    )
-                  })}
-                  <TableRow className='inv-total' sx={{ '& td': { borderTop: '2px solid #000', borderBottom: '2px solid #000' } }}>
-                    <MUITableCell>
-                      <b>TOTAL</b>
-                    </MUITableCell>
-                    <MUITableCell align='right'>
-                      <b>{totDel}</b>
-                    </MUITableCell>
-                    <MUITableCell align='right'>
-                      <b>{totRet}</b>
-                    </MUITableCell>
-                    <MUITableCell />
-                    <MUITableCell align='right'>
-                      <b>{money(totAmt)}</b>
-                    </MUITableCell>
-                  </TableRow>
-                </TableBody>
-              </Table>
+                      {/* DETAILS TABLE */}
+                      {/* Compact black rows with plain bold headings, like the desktop invoice. */}
+                      <Table
+                        className='inv-table'
+                        size='small'
+                        sx={{
+                          '& th, & td': { color: '#000', borderBottom: 'none', py: 0.5 },
+                          '& th': {
+                            textTransform: 'none',
+                            letterSpacing: 0,
+                            fontSize: '0.875rem',
+                            borderBottom: '2px solid #000'
+                          }
+                        }}
+                      >
+                        <TableHead>
+                          <TableRow>
+                            <MUITableCell>
+                              <b>Invoice Date</b>
+                            </MUITableCell>
+                            <MUITableCell align='right'>
+                              <b>Bottles Delivered</b>
+                            </MUITableCell>
+                            <MUITableCell align='right'>
+                              <b>Bottles Returned</b>
+                            </MUITableCell>
+                            <MUITableCell align='right'>
+                              <b>Rate</b>
+                            </MUITableCell>
+                            <MUITableCell align='right'>
+                              <b>Total</b>
+                            </MUITableCell>
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {rows.map((r, i) => {
+                            const amt = getLineTotal(r)
+                            return (
+                              <TableRow key={i}>
+                                <MUITableCell>{fmt(r.InvoiceDate)}</MUITableCell>
+                                <MUITableCell align='right'>{r.orderqty}</MUITableCell>
+                                <MUITableCell align='right'>{r.returnqty || 0}</MUITableCell>
+                                <MUITableCell align='right'>{money(Number(r.rate_per_bottle || 0))}</MUITableCell>
+                                <MUITableCell align='right'>{money(amt)}</MUITableCell>
+                              </TableRow>
+                            )
+                          })}
+                          <TableRow
+                            className='inv-total'
+                            sx={{ '& td': { borderTop: '2px solid #000', borderBottom: '2px solid #000' } }}
+                          >
+                            <MUITableCell>
+                              <b>TOTAL</b>
+                            </MUITableCell>
+                            <MUITableCell align='right'>
+                              <b>{totDel}</b>
+                            </MUITableCell>
+                            <MUITableCell align='right'>
+                              <b>{totRet}</b>
+                            </MUITableCell>
+                            <MUITableCell />
+                            <MUITableCell align='right'>
+                              <b>{money(totAmt)}</b>
+                            </MUITableCell>
+                          </TableRow>
+                        </TableBody>
+                      </Table>
 
-              {/* NOTE & THANK YOU */}
-              {deposits[cid] ? <InvoiceDepositSection deposit={deposits[cid]} /> : null}
+                      {/* NOTE & THANK YOU */}
+                      {deposits[cid] ? <InvoiceDepositSection deposit={deposits[cid]} /> : null}
 
-              <Box className='inv-note' mt={2}>
-                <InvoiceAmountDue water={totAmt} deposit={deposits[cid]} />
-                <Typography className='inv-thanks' sx={{ mt: 3 }}>
-                  Thank you.
-                </Typography>
-              </Box>
+                      <Box className='inv-note' mt={2}>
+                        <InvoiceAmountDue water={totAmt} deposit={deposits[cid]} />
+                        <Typography className='inv-thanks' sx={{ mt: 3 }}>
+                          Thank you.
+                        </Typography>
+                      </Box>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
 
               {/* INLINE FOOTER */}
               <Box

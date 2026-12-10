@@ -24,7 +24,7 @@ describe('invoice email', () => {
   it('opens Outlook on the web with the same email', () => {
     const link = buildOutlookWebLink('a@example.com, b@example.pk', 'Invoice', 'Hi\nthere')
     expect(link).toBe(
-      'https://outlook.office.com/mail/deeplink/compose?to=a%40example.com%3Bb%40example.pk&subject=Invoice&body=Hi%0Athere'
+      'https://outlook.live.com/mail/0/deeplink/compose?to=a%40example.com%3Bb%40example.pk&subject=Invoice&body=Hi%0Athere'
     )
   })
 })
