@@ -18,11 +18,17 @@ const printStyles = {
   '@media print': {
     [`body > *:not(#${PRINT_ID})`]: { display: 'none !important' },
     [`#${PRINT_ID}`]: { display: 'block !important' },
-    // The office printer drops the bottom ~30 mm of each A4 sheet (rows 40-42 went
-    // missing between pages), so keep the rows 40 mm clear of the bottom edge.
-    '@page': { margin: '10mm 10mm 40mm' }
+    // The office printer crops every edge of the sheet (top line, the start of
+    // "Total", and ~5 rows at the bottom of each page went missing even with a
+    // 40 mm bottom margin), so the list is split into short fixed pages below,
+    // each well inside the paper, instead of letting the browser fill each sheet.
+    '@page': { size: 'A4 portrait', margin: '15mm 15mm 25mm' }
   }
 } as const
+
+// 35 rows plus the heading take about 220 mm of the 257 mm left on A4 after the
+// margins, leaving every page clear of the printer's cropped edges.
+const ROWS_PER_PAGE = 35
 
 const cell = { border: '1px solid #999', padding: '3px 6px', fontSize: '11px' } as const
 
@@ -144,45 +150,76 @@ const AccountRecievableTable: React.FC<AccountRecievableTableProps> = ({ month, 
   const totalDue = filteredRows.reduce((sum, row) => sum + Number(row.balance || 0), 0)
   const totalDeliveries = filteredRows.reduce((sum, row) => sum + Number(row.ordercount || 0), 0)
 
+  const printPages: any[][] = []
+  for (let start = 0; start < filteredRows.length; start += ROWS_PER_PAGE) {
+    printPages.push(filteredRows.slice(start, start + ROWS_PER_PAGE))
+  }
+  const printedOn = formatDisplayDate(new Date())
+
   const printList = (
     <div id={PRINT_ID}>
-      <div style={{ fontFamily: 'Arial, sans-serif', color: '#000' }}>
-        <div style={{ fontSize: '16px', fontWeight: 700 }}>Customers Due for {month} {year}</div>
-        <div style={{ fontSize: '11px', margin: '2px 0 8px' }}>
-          {filteredRows.length} customer{filteredRows.length === 1 ? '' : 's'}
-          {searchText ? ` matching "${searchText}"` : ''} · printed {formatDisplayDate(new Date())}
-        </div>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead style={{ display: 'table-header-group' }}>
-            <tr>
-              <th style={{ ...cell, textAlign: 'right' }}>#</th>
-              <th style={{ ...cell, textAlign: 'left' }}>Customer Name</th>
-              <th style={{ ...cell, textAlign: 'left' }}>Account No.</th>
-              <th style={{ ...cell, textAlign: 'right' }}>Unpaid Deliveries</th>
-              <th style={{ ...cell, textAlign: 'left' }}>First Invoice Date</th>
-              <th style={{ ...cell, textAlign: 'right' }}>Amount Due</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredRows.map((row, index) => (
-              <tr key={row.id} style={{ breakInside: 'avoid' }}>
-                <td style={{ ...cell, textAlign: 'right' }}>{index + 1}</td>
-                <td style={cell}>{[row.firstname, row.lastname].filter(Boolean).join(' ')}</td>
-                <td style={cell}>{row.accountno}</td>
-                <td style={{ ...cell, textAlign: 'right' }}>{row.ordercount || 0}</td>
-                <td style={cell}>{formatDisplayDate(row.firstinvoicedate, '-')}</td>
-                <td style={{ ...cell, textAlign: 'right' }}>{money(row.balance)}</td>
-              </tr>
-            ))}
-            <tr style={{ fontWeight: 700 }}>
-              <td style={cell} colSpan={3}>Total</td>
-              <td style={{ ...cell, textAlign: 'right' }}>{totalDeliveries}</td>
-              <td style={cell}></td>
-              <td style={{ ...cell, textAlign: 'right' }}>{money(totalDue)}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      {printPages.map((pageRows, pageIndex) => {
+        const isLast = pageIndex === printPages.length - 1
+
+        return (
+          <div
+            key={pageIndex}
+            style={{
+              fontFamily: 'Arial, sans-serif',
+              color: '#000',
+              breakAfter: isLast ? 'auto' : 'page',
+              pageBreakAfter: isLast ? 'auto' : 'always'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <div style={{ fontSize: '16px', fontWeight: 700 }}>
+                Customers Due for {month} {year}
+              </div>
+              <div style={{ fontSize: '11px' }}>
+                Page {pageIndex + 1} of {printPages.length}
+              </div>
+            </div>
+            <div style={{ fontSize: '11px', margin: '2px 0 8px' }}>
+              {filteredRows.length} customer{filteredRows.length === 1 ? '' : 's'}
+              {searchText ? ` matching "${searchText}"` : ''} · printed {printedOn}
+            </div>
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr>
+                  <th style={{ ...cell, textAlign: 'right' }}>#</th>
+                  <th style={{ ...cell, textAlign: 'left' }}>Customer Name</th>
+                  <th style={{ ...cell, textAlign: 'left' }}>Account No.</th>
+                  <th style={{ ...cell, textAlign: 'right' }}>Unpaid Deliveries</th>
+                  <th style={{ ...cell, textAlign: 'left' }}>First Invoice Date</th>
+                  <th style={{ ...cell, textAlign: 'right' }}>Amount Due</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pageRows.map((row, index) => (
+                  <tr key={row.id}>
+                    <td style={{ ...cell, textAlign: 'right' }}>{pageIndex * ROWS_PER_PAGE + index + 1}</td>
+                    <td style={cell}>{[row.firstname, row.lastname].filter(Boolean).join(' ')}</td>
+                    <td style={cell}>{row.accountno}</td>
+                    <td style={{ ...cell, textAlign: 'right' }}>{row.ordercount || 0}</td>
+                    <td style={cell}>{formatDisplayDate(row.firstinvoicedate, '-')}</td>
+                    <td style={{ ...cell, textAlign: 'right' }}>{money(row.balance)}</td>
+                  </tr>
+                ))}
+                {isLast ? (
+                  <tr style={{ fontWeight: 700 }}>
+                    <td style={cell} colSpan={3}>
+                      Total
+                    </td>
+                    <td style={{ ...cell, textAlign: 'right' }}>{totalDeliveries}</td>
+                    <td style={cell}></td>
+                    <td style={{ ...cell, textAlign: 'right' }}>{money(totalDue)}</td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+        )
+      })}
     </div>
   )
 
