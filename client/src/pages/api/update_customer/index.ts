@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next/types'
 import prisma from 'src/lib/prisma'
+import { parseDeliveryDays, saveDeliveryDays } from 'src/lib/delivery-days'
 
 export default async function handler(
   req: NextApiRequest,
@@ -30,6 +31,8 @@ export default async function handler(
       notes,
       // client-only helper object, not a DB column
       delivery_person_obj,
+      // saved to customer_schedule below, not a customer column
+      deliverydays,
       ...restData
     } = data;
 
@@ -39,24 +42,33 @@ export default async function handler(
       return Number.isNaN(num) ? null : num;
     };
 
-    const updatedCustomer = await prisma.customer.update({
-      // Use primary key for update (Prisma requires unique field)
-      where: { id: numericCustomerId },
-      data: {
-        ...restData,
-        notes: notes === null ? '' : notes, // Explicitly convert null to empty string
-        delivery_person: toNumberOrNull(delivery_person),
-        reqbottles: toNumberOrNull(reqbottles),
-        depositamount: toNumberOrNull(depositamount),
-        // A percentage such as 10.50: kept to 2 decimals.
-        tax: toNumberOrNull(tax) === null ? null : Math.round((toNumberOrNull(tax) as number) * 100) / 100,
-        rate_per_bottle: toNumberOrNull(rate_per_bottle),
-        // Ensure date fields are correctly formatted if they exist
-        dateofbirth: data.dateofbirth ? new Date(data.dateofbirth) : null,
-        datefirstcontacted: data.datefirstcontacted ? new Date(data.datefirstcontacted) : null,
-        deliverydate: data.deliverydate ? new Date(data.deliverydate) : null,
-        modifydate: new Date(),
-      },
+    const updatedCustomer = await prisma.$transaction(async tx => {
+      const customer = await tx.customer.update({
+        // Use primary key for update (Prisma requires unique field)
+        where: { id: numericCustomerId },
+        data: {
+          ...restData,
+          notes: notes === null ? '' : notes, // Explicitly convert null to empty string
+          delivery_person: toNumberOrNull(delivery_person),
+          reqbottles: toNumberOrNull(reqbottles),
+          depositamount: toNumberOrNull(depositamount),
+          // A percentage such as 10.50: kept to 2 decimals.
+          tax: toNumberOrNull(tax) === null ? null : Math.round((toNumberOrNull(tax) as number) * 100) / 100,
+          rate_per_bottle: toNumberOrNull(rate_per_bottle),
+          // Ensure date fields are correctly formatted if they exist
+          dateofbirth: data.dateofbirth ? new Date(data.dateofbirth) : null,
+          datefirstcontacted: data.datefirstcontacted ? new Date(data.datefirstcontacted) : null,
+          deliverydate: data.deliverydate ? new Date(data.deliverydate) : null,
+          modifydate: new Date(),
+        },
+      });
+
+      // Delivery days are only changed when the form sends them.
+      if (deliverydays !== undefined && customer.customerid !== null) {
+        await saveDeliveryDays(tx, customer.customerid, parseDeliveryDays(deliverydays))
+      }
+
+      return customer
     });
 
     return res.status(200).json(updatedCustomer);

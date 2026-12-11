@@ -12,6 +12,7 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { FormControl, InputLabel, Select, MenuItem, FormHelperText, CircularProgress, Box, Divider, Typography, FormControlLabel, Switch, RadioGroup, Radio } from '@mui/material';
 import { useRouter } from 'next/router';
 import { FormValues, CustomerDataFromServer } from './edit';
+import DeliveryDaysField from 'src/views/customers/DeliveryDaysField';
 
 const RequiredLabel = ({ label }: { label: string }) => (
   <Box component='span' sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
@@ -111,6 +112,7 @@ const EditCustomerForm = ({
       istaxable: restOfCustomerData.istaxable ?? false,
       isdepositvoucherdone: restOfCustomerData.isdepositvoucherdone ?? false,
       gender: restOfCustomerData.gender ?? 'Mr',
+      deliverydays: restOfCustomerData.deliverydays ?? [],
       delivery_person: delivery_person?.empid || '',
     },
     mode: 'onChange',
@@ -324,6 +326,14 @@ const EditCustomerForm = ({
                     {...field}
                   />
                 )}
+              />
+            </Grid>
+
+            <Grid item xs={12}>
+              <Controller
+                name='deliverydays'
+                control={control}
+                render={({ field }) => <DeliveryDaysField value={field.value || []} onChange={field.onChange} />}
               />
             </Grid>
 

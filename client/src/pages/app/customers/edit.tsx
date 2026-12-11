@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { CircularProgress, Box, Typography, Button } from '@mui/material';
 import EditCustomerForm from 'src/pages/app/customers/EditCustomerForm';
+import type { DeliveryDayKey } from 'src/lib/delivery-days';
 
 export type FormValues = {
   id: string;
@@ -30,6 +31,7 @@ export type FormValues = {
   istaxable: boolean;
   isdepositvoucherdone: boolean;
   gender: string;
+  deliverydays: DeliveryDayKey[];
 };
 
 export type CustomerDataFromServer = Omit<FormValues, 'delivery_person'> & {

@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next/types';
 import prisma from 'src/lib/prisma';
 import { serializeDate } from 'src/@core/utils/date';
+import { deliveryDaysFromRows } from 'src/lib/delivery-days';
 
 type CustomerRow = {
   id: number;
@@ -49,7 +50,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       pickrequirement,
       paymentmode,
       employee,
-      deliveryAreas
+      deliveryAreas,
+      scheduleRows
     ] = await Promise.all([
       prisma.$queryRaw<CustomerRow[]>`
         SELECT
@@ -96,7 +98,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       prisma.employee_personal.findMany({
         select: { id: true, empid: true, employeecode: true, firstname: true, middlename: true, lastname: true, doj: true, salarypaydate: true, dob: true }
       }),
-      prisma.pick_deliveryarea.findMany({ select: { id: true, deliveryarea: true } })
+      prisma.pick_deliveryarea.findMany({ select: { id: true, deliveryarea: true } }),
+      // customer_schedule is keyed by the customer number, like the rest of the RMS tables.
+      prisma.customer_schedule.findMany({ where: { customerid: Number(id) } })
     ]);
 
     if (!customerData || customerData.length === 0) {
@@ -142,6 +146,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       istaxable: customer.istaxable ?? false,
       isdepositvoucherdone: customer.isdepositvoucherdone ?? false,
       gender: customer.gender || 'Mr',
+      deliverydays: deliveryDaysFromRows(scheduleRows),
     };
 
     return res.status(200).json({

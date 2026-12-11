@@ -1,6 +1,7 @@
 // src/pages/api/post_customer/index.ts
 import type { NextApiRequest, NextApiResponse } from 'next/types'
 import prisma from 'src/lib/prisma'
+import { parseDeliveryDays, saveDeliveryDays } from 'src/lib/delivery-days'
 
 // Arbitrary but fixed key: serialises customer id / account number allocation.
 const CUSTOMER_NUMBER_LOCK = 918273647
@@ -73,7 +74,7 @@ export default async function handler(
       }
 
       // 2) create with proper type coercion
-      return tx.customer.create({
+      const created = await tx.customer.create({
         data: {
           customerid: maxCid + 1,
           firstname:     body.firstname   || null,
@@ -118,6 +119,11 @@ export default async function handler(
           modifydate: new Date(),
         }
       })
+
+      // The days ticked on the form decide which days this customer's ticket prints.
+      await saveDeliveryDays(tx, maxCid + 1, parseDeliveryDays(body.deliverydays))
+
+      return created
     })
 
     return res.status(201).json(newCustomer)

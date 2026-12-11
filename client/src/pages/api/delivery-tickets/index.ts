@@ -62,7 +62,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         c.delivery_person AS "deliveryperson",
         TRIM(CONCAT_WS(' ', e.firstname, e.lastname)) AS "deliverypersonname"
       FROM customer c
-      JOIN customer_schedule s ON s.customerid = c.customerid
       LEFT JOIN LATERAL (
         SELECT firstname, lastname
         FROM employee_personal ep
@@ -70,7 +69,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         ORDER BY ep.id DESC
         LIMIT 1
       ) e ON true
-      WHERE COALESCE(s.${Prisma.raw(dayColumn)}, false) = true
+      -- EXISTS, not JOIN: an imported customer can have several schedule rows,
+      -- and a JOIN printed one ticket per row.
+      WHERE EXISTS (
+        SELECT 1 FROM customer_schedule s
+        WHERE s.customerid = c.customerid
+          AND COALESCE(s.${Prisma.raw(dayColumn)}, false) = true
+      )
         AND COALESCE(c.isdeleted, false) = false
         AND c.accountclosedate IS NULL
         ${empid !== null ? Prisma.sql`AND c.delivery_person = ${empid}` : Prisma.empty}
