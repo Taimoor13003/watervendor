@@ -582,6 +582,14 @@ const prodNavItems :  VerticalNavItemsType = [
       {
         title: 'Accounts Receivables',
         path: '/app/accountsreceivable'
+      },
+      {
+        title: 'Rate Increase Report',
+        path: '/app/rateincreases'
+      },
+      {
+        title: 'New Customers',
+        path: '/app/newcustomers'
       }
     ]
   },
