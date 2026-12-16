@@ -1,8 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["sin1"],
-  "functions": {
-    "src/pages/api/rate-increases/index.ts": { "maxDuration": 60 },
-    "src/pages/api/new-customers/index.ts": { "maxDuration": 60 }
-  }
+  "regions": ["sin1"]
 }

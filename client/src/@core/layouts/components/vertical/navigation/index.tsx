@@ -17,6 +17,7 @@ import themeConfig from 'src/configs/themeConfig'
 
 // ** Component Imports
 import Drawer from './Drawer'
+import MenuScrollArrows from './MenuScrollArrows'
 import VerticalNavItems from './VerticalNavItems'
 import VerticalNavHeader from './VerticalNavHeader'
 
@@ -86,6 +87,7 @@ const Navigation = (props: Props) => {
 
   // ** Ref
   const shadowRef = useRef(null)
+  const scrollBoxRef = useRef<HTMLElement>(null)
 
   // ** Var
   const { afterVerticalNavMenuContentPosition, beforeVerticalNavMenuContentPosition } = themeConfig
@@ -151,7 +153,7 @@ const Navigation = (props: Props) => {
         {(beforeVerticalNavMenuContentPosition === 'static' || !beforeNavMenuContent) && (
           <StyledBoxForShadow ref={shadowRef} />
         )}
-        <Box sx={{ position: 'relative', overflow: 'hidden' }}>
+        <Box ref={scrollBoxRef} sx={{ position: 'relative', overflow: 'hidden' }}>
           {/* @ts-ignore */}
           <ScrollWrapper
             {...(hidden
@@ -186,6 +188,7 @@ const Navigation = (props: Props) => {
               ? afterNavMenuContent(navMenuContentProps)
               : null}
           </ScrollWrapper>
+          <MenuScrollArrows wrapperRef={scrollBoxRef} hidden={hidden} />
         </Box>
         {afterNavMenuContent && afterVerticalNavMenuContentPosition === 'fixed'
           ? afterNavMenuContent(navMenuContentProps)
