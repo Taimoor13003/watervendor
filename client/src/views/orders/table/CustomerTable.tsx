@@ -1,4 +1,4 @@
-import React, { useState, ChangeEvent } from 'react';
+import React, { useEffect, useState, ChangeEvent } from 'react';
 import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
@@ -68,6 +68,12 @@ const OrderTableServerSide = ({ data, loading = false, onDeleteSuccess }: Custom
     if (value.length) setFilteredData(filteredRows);
     else setFilteredData([]);
   };
+
+  // Keep the search results in step when the list itself changes.
+  useEffect(() => {
+    if (searchText.trim()) handleSearch(searchText);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
 
   const handleResetFilters = () => {
     handleSearch('');

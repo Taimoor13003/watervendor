@@ -150,6 +150,8 @@ const FormValidationSchema = ({ customers }) => {
                     getOptionLabel={(option: any) => 
                       option ? `${option.firstname ?? ''} ${option.lastname ?? ''}`.trim() : ''
                     }
+                    // The list is replaced when a fresh copy arrives, so match by id.
+                    isOptionEqualToValue={(option: any, value: any) => option.customerid === value.customerid}
                     value={selectedCustomer}
                     onChange={(event, newValue) => {
                       handleCustomerChange(newValue)

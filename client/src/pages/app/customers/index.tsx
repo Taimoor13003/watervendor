@@ -1,43 +1,39 @@
 
 import React, { useEffect, useState } from 'react';
-import { useRouter } from 'next/router';
 import { Customer } from 'src/types/customer';
+import { forgetCustomer, lastCustomerList, loadCustomerList } from 'src/lib/customer-list';
 import CustomerTable from 'src/views/orders/table/CustomerTable';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 
+// A–Z by customer name, the way the client looks people up.
+const fullName = (c: Customer) =>
+  [c.firstname, c.middlename, c.lastname].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+const sortByName = (list: Customer[]) =>
+  [...list].sort((a, b) => fullName(a).localeCompare(fullName(b), undefined, { sensitivity: 'base', numeric: true }));
+
 function Index() {
-  const router = useRouter();
-  const { q } = router.query;
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [customers, setCustomers] = useState<Customer[]>(() => sortByName(lastCustomerList() ?? []));
+  const [loading, setLoading] = useState<boolean>(() => !lastCustomerList());
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchCustomers = async () => {
-      try {
-        setLoading(true);
-        const res = await fetch('/api/allcustomers');
-        if (!res.ok) {
-          throw new Error('Failed to load customers');
-        }
-        const { customers } = await res.json();
-        // A–Z by customer name, the way the client looks people up.
-        const fullName = (c: Customer) =>
-          [c.firstname, c.middlename, c.lastname].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
-        setCustomers(
-          [...(customers || [])].sort((a: Customer, b: Customer) =>
-            fullName(a).localeCompare(fullName(b), undefined, { sensitivity: 'base', numeric: true })
-          )
-        );
-      } catch (err: any) {
-        setError(err?.message || 'Failed to load customers');
-      } finally {
-        setLoading(false);
-      }
-    };
+    let active = true;
 
-    fetchCustomers();
+    loadCustomerList()
+      .then(list => {
+        if (active) setCustomers(sortByName(list));
+      })
+      .catch((err: any) => {
+        if (active) setError(err?.message || 'Failed to load customers');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (
@@ -54,7 +50,10 @@ function Index() {
       <CustomerTable
         data={customers}
         loading={loading}
-        onDeleteSuccess={id => setCustomers(prev => prev.filter(c => c.id !== id))}
+        onDeleteSuccess={id => {
+          forgetCustomer(id);
+          setCustomers(prev => prev.filter(c => c.id !== id));
+        }}
       />
     </Box>
   );

@@ -29,24 +29,38 @@ const verifyWithIdentityToolkit = async (token: string) => {
 
 const getAdminAuth = () => {
   if (!getApps().length) {
-    const projectId = process.env.FIREBASE_PROJECT_ID
+    const projectId = process.env.FIREBASE_PROJECT_ID || 'water-vendor-ce707'
     const clientEmail = process.env.FIREBASE_CLIENT_EMAIL
     const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n')
 
-    if (!projectId || !clientEmail || !privateKey) return null
-
-    initializeApp({ credential: cert({ projectId, clientEmail, privateKey }) })
+    // Checking an ID token needs only the project id: the signature is compared
+    // with Google's public keys, which are downloaded once and reused for hours.
+    initializeApp(
+      clientEmail && privateKey ? { projectId, credential: cert({ projectId, clientEmail, privateKey }) } : { projectId }
+    )
   }
 
   return getAuth()
 }
 
+const isValidToken = async (token: string) => {
+  try {
+    await getAdminAuth().verifyIdToken(token)
+
+    return true
+  } catch {
+    // Not settled here (an expired token, or the public keys could not be
+    // downloaded): ask Google itself, as every request did before 16 Dec 2026.
+    // That call is why each request used to wait before reaching the database.
+    return Boolean(await verifyWithIdentityToolkit(token))
+  }
+}
+
 export const requireApiAuth = async (request: NextApiRequest, response: NextApiResponse) => {
   // Local development remains usable without production secrets. Production
-  // fails closed when Firebase Admin credentials have not been configured.
+  // always checks the token.
   if (process.env.NODE_ENV !== 'production' && process.env.REQUIRE_API_AUTH !== 'true') return true
 
-  const adminAuth = getAdminAuth()
   const token = getBearerToken(request)
   if (!token) {
     response.status(401).json({ error: 'Authentication is required' })
@@ -54,29 +68,13 @@ export const requireApiAuth = async (request: NextApiRequest, response: NextApiR
     return false
   }
 
-  try {
-    if (adminAuth) {
-      await adminAuth.verifyIdToken(token)
-
-      return true
-    }
-
-    // Vercel production can securely verify Firebase sessions without storing a
-    // private service-account key. The Identity Toolkit validates the ID token
-    // with the Firebase project before protected report data is returned.
-    const isValidToken = await verifyWithIdentityToolkit(token)
-    if (!isValidToken) {
-      response.status(401).json({ error: 'Invalid or expired authentication token' })
-
-      return false
-    }
-
-    return true
-  } catch {
+  if (!(await isValidToken(token))) {
     response.status(401).json({ error: 'Invalid or expired authentication token' })
 
     return false
   }
+
+  return true
 }
 
 // Kept as an alias while existing invoice routes migrate to the generic name.

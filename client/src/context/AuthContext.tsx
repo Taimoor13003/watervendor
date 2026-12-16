@@ -15,6 +15,7 @@ import { AuthValuesType, LoginParams, ErrCallbackType, UserDataType } from './ty
 import authService from 'src/services/auth.service'
 import { onAuthStateChanged, signOut } from 'firebase/auth'
 import { firebaseAuth } from 'src/services/firebase.service'
+import { forgetCustomerList } from 'src/lib/customer-list'
 
 // ** Defaults
 const defaultProvider: AuthValuesType = {
@@ -69,6 +70,7 @@ const AuthProvider = ({ children }: Props) => {
       } else {
         // No user is signed in
         // setUser(null);
+        forgetCustomerList()
         localStorage.removeItem('userData')
             localStorage.removeItem('refreshToken')
             localStorage.removeItem('accessToken')
