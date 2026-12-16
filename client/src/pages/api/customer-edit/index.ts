@@ -1,3 +1,4 @@
+import { requirementOptions } from 'src/lib/requirements'
 import type { NextApiRequest, NextApiResponse } from 'next/types';
 import prisma from 'src/lib/prisma';
 import { serializeDate } from 'src/@core/utils/date';
@@ -152,7 +153,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(200).json({
       customerData: serializedCustomer,
       customerTypes,
-      pickrequirement,
+      pickrequirement: requirementOptions(pickrequirement, customer.requirement),
       paymentmode: serializedPaymentMode,
       employee: serializedEmployee,
       deliveryAreas,

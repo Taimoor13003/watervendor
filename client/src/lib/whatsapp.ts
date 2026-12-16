@@ -46,33 +46,53 @@ export const openWhatsAppChat = (number: string, message: string) => {
   }
 }
 
-// The bill period the message names. Months the customer has already paid
-// must not be mentioned, so the period runs from the start of the month of the
-// first unpaid order to the end of the month of the last one, kept inside the
-// Sales Period the staff picked. Dates are calendar days as YYYY-MM-DD.
-export const dueBillingPeriod = (
-  rangeStart: string,
-  rangeEnd: string,
-  firstUnpaidDay: string,
-  lastUnpaidDay: string
-) => {
-  const monthStart = `${firstUnpaidDay.slice(0, 7)}-01`
-  const [year, month] = lastUnpaidDay.split('-').map(Number)
-  const lastDayOfMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
-  const monthEnd = `${lastUnpaidDay.slice(0, 7)}-${String(lastDayOfMonth).padStart(2, '0')}`
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'
+]
 
-  return {
-    from: monthStart > rangeStart ? monthStart : rangeStart,
-    to: monthEnd < rangeEnd ? monthEnd : rangeEnd
+const displayDay = (day: string) => day.split('-').reverse().join('/')
+
+// The bill period the message names. Months the customer has already paid
+// must not be mentioned. When the unpaid months follow each other the period
+// is one date range, from the start of the first to the end of the last, kept
+// inside the Sales Period the staff picked. When a month in between is not due
+// (September and November unpaid, October paid) a range would cover it, so the
+// unpaid months are named instead. Dates are calendar days as YYYY-MM-DD.
+export const dueBillingPeriod = (rangeStart: string, rangeEnd: string, unpaidDays: string[]) => {
+  const months = Array.from(new Set(unpaidDays.map(day => day.slice(0, 7)))).sort()
+  const monthIndex = (value: string) => Number(value.slice(0, 4)) * 12 + Number(value.slice(5, 7)) - 1
+  const firstMonth = months[0]
+  const lastMonth = months[months.length - 1]
+
+  if (monthIndex(lastMonth) - monthIndex(firstMonth) >= months.length) {
+    const names = months.map(value => `${MONTH_NAMES[Number(value.slice(5, 7)) - 1]} ${value.slice(0, 4)}`)
+
+    return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
   }
+
+  const monthStart = `${firstMonth}-01`
+  const [year, month] = lastMonth.split('-').map(Number)
+  const monthEnd = `${lastMonth}-${new Date(Date.UTC(year, month, 0)).getUTCDate()}`
+  const from = monthStart > rangeStart ? monthStart : rangeStart
+  const to = monthEnd < rangeEnd ? monthEnd : rangeEnd
+
+  return `${displayDay(from)} to ${displayDay(to)}`
 }
+
+// "Dear" is only for people; a company is addressed by its name alone. A customer
+// is a person when their type is Home (or was never filled in), unless the name
+// itself is a company's: some companies are saved as Home.
+const isCorporateCustomer = (customerName?: string | null, customerType?: string | null) =>
+  /\b(pvt|ltd|limited|llc|inc|corp|corporation)\b/i.test(customerName ?? '') ||
+  Boolean(customerType?.trim() && !/^(home|house|residen)/i.test(customerType.trim()))
 
 export type InvoiceMessageInput = {
   customerName?: string | null
+  customerType?: string | null
   accountNo?: string | null
   invoiceNumber: string
-  periodFrom: string
-  periodTo: string
+  period: string
   bottlesDelivered: number
   bottlesReturned: number
   totalAmount: number
@@ -83,24 +103,25 @@ export type InvoiceMessageInput = {
 
 export const buildInvoiceWhatsAppMessage = ({
   customerName,
+  customerType,
   accountNo,
   invoiceNumber,
-  periodFrom,
-  periodTo,
+  period,
   bottlesDelivered,
   bottlesReturned,
   totalAmount,
   deposit,
   pdfUrl
 }: InvoiceMessageInput) => {
-  const greeting = customerName ? `Dear ${customerName},` : 'Dear customer,'
+  const salutation = isCorporateCustomer(customerName, customerType) ? '' : 'Dear '
+  const greeting = customerName ? `${salutation}${customerName},` : 'Dear customer,'
   const rupees = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const depositAmount = deposit ? depositTotal(deposit) : 0
 
   return [
     greeting,
     '',
-    `Please find your water bill for ${periodFrom} to ${periodTo}.`,
+    `Please find your water bill for ${period}.`,
     '',
     `Invoice No: ${invoiceNumber}`,
     accountNo ? `Account No: ${accountNo}` : null,

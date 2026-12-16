@@ -30,7 +30,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const parsedReturnedQty = returnedQty === undefined || returnedQty === null || returnedQty === '' ? null : toWholeNumber(returnedQty);
 
     // Basic validation
-    if (!Number.isInteger(parsedCustomerId) || parsedCustomerId <= 0 || !orderDate || !Number.isInteger(parsedQuantity) || parsedQuantity <= 0) {
+    if (!Number.isInteger(parsedCustomerId) || parsedCustomerId <= 0 || !orderDate || !Number.isInteger(parsedQuantity) || parsedQuantity < 0) {
       return res.status(400).json({ message: 'Missing required fields' });
     }
 
@@ -49,8 +49,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(400).json({ message: 'Only Bottle product is allowed' });
     }
 
-    if (parsedReturnedQty !== null && (!Number.isInteger(parsedReturnedQty) || parsedReturnedQty < 0 || parsedReturnedQty > parsedQuantity)) {
-      return res.status(400).json({ message: 'Returned quantity must be between zero and the order quantity' });
+    if (parsedReturnedQty !== null && (!Number.isInteger(parsedReturnedQty) || parsedReturnedQty < 0)) {
+      return res.status(400).json({ message: 'Returned quantity must be a whole number of bottles' });
+    }
+
+    // A customer can hand back more bottles than they take (5 given, 10 back), or
+    // only hand bottles back (0 given, 5 back). An order of nothing at all is a slip.
+    if (parsedQuantity === 0 && !parsedReturnedQty) {
+      return res.status(400).json({ message: 'Enter the bottles delivered or the bottles returned' });
     }
 
     const customer = await prisma.customer.findFirst({

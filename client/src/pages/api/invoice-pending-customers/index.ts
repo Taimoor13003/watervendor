@@ -48,6 +48,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         AND o.invoicedate >= ${rangeStart}::date
         AND o.invoicedate < (${rangeEnd}::date + INTERVAL '1 day')
       GROUP BY o.customerid
+      -- A visit that only collected empty bottles has nothing to bill.
+      HAVING COUNT(*) FILTER (WHERE COALESCE(o.orderqty, 0) > 0 OR COALESCE(o.orderamount, 0) > 0) > 0
     `
 
     return res.status(200).json({

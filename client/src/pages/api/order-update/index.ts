@@ -51,10 +51,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(400).json({ message: 'Return quantity must be a non-negative integer' })
     }
 
-    if (parsedReturnQty !== null && parsedReturnQty > parsedOrderQty) {
-      return res.status(400).json({ message: 'Return quantity cannot exceed quantity' })
-    }
-
     if (parsedInvoiceNo !== null && (!Number.isInteger(parsedInvoiceNo) || parsedInvoiceNo <= 0)) {
       return res.status(400).json({ message: 'Invoice number must be a positive integer' })
     }

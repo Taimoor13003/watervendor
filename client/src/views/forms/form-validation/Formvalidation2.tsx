@@ -55,6 +55,7 @@ const FormValidationSchema = ({ customers }) => {
     reset,
     setValue,
     getValues,
+    trigger,
     watch
   } = useForm({
     defaultValues: freshValues(),
@@ -205,7 +206,12 @@ const FormValidationSchema = ({ customers }) => {
                 control={control}
                 rules={{
                   required: 'Quantity is required',
-                  validate: value => (Number.isInteger(Number(value)) && Number(value) > 0) || 'Quantity must be a whole number of bottles'
+                  validate: value => {
+                    if (!Number.isInteger(Number(value)) || Number(value) < 0) return 'Quantity must be a whole number of bottles'
+
+                    // 0 is for a visit that only collected empty bottles.
+                    return Number(value) > 0 || Number(getValues('returnedQty')) > 0 || 'For 0 bottles, enter the Returned Quantity'
+                  }
                 }}
                 render={({ field }) => (
                   <CustomTextField
@@ -250,18 +256,20 @@ const FormValidationSchema = ({ customers }) => {
                 control={control}
                 rules={{
                   validate: value => {
+                    // May be more than the quantity: customers also hand back older bottles.
                     if (value === '') return true
-                    if (!Number.isInteger(Number(value)) || Number(value) < 0) return 'Returned quantity must be a whole number of bottles'
-                    const ordered = Number(getValues('quantity'))
-                    if (Number.isInteger(ordered) && Number(value) > ordered) return `Cannot return more than the ${ordered} bottles ordered`
 
-                    return true
+                    return (Number.isInteger(Number(value)) && Number(value) >= 0) || 'Returned quantity must be a whole number of bottles'
                   }
                 }}
                 render={({ field }) => (
                   <CustomTextField
                     fullWidth
                     {...field}
+                    onChange={event => {
+                      field.onChange(event)
+                      if (getValues('quantity') !== '') trigger('quantity')
+                    }}
                     label='Returned Quantity'
                     placeholder='Returned Quantity'
                     type='number'

@@ -26,6 +26,7 @@ import {
   DialogTitle
 } from '@mui/material';
 import Icon from 'src/@core/components/icon';
+import { isValid, parse } from 'date-fns';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import axios from 'axios';
@@ -38,6 +39,16 @@ import { toCalendarDateString } from 'src/lib/calendar-date';
 import { DISPLAY_DATE_FORMAT, formatDisplayDate } from 'src/lib/display-date'
 import { authHeaders } from 'src/lib/api-client'
 import { apiErrorMessage } from 'src/lib/api-error'
+
+// "01/11/2026 - 30/11/2026" typed or pasted into the date box. The date picker
+// itself only understands a single typed day, so a typed range was ignored.
+const parseTypedRange = (text?: string): [Date, Date] | null => {
+  const match = /^\s*(\d{1,2}\/\d{1,2}\/\d{4})\s*-\s*(\d{1,2}\/\d{1,2}\/\d{4})\s*$/.exec(text || '');
+  if (!match) return null;
+  const [start, end] = [match[1], match[2]].map(day => parse(day, DISPLAY_DATE_FORMAT, new Date()));
+
+  return isValid(start) && isValid(end) && start <= end ? [start, end] : null;
+};
 
 type SortType = 'asc' | 'desc' | undefined | null;
 
@@ -408,6 +419,15 @@ const OrderTableServerSide = () => {
               startDate={tempStartDate}
               shouldCloseOnSelect={false}
               id='date-range-picker-months'
+              // Chrome's list of earlier entries covered the calendar, and
+              // picking one filled the box without setting the dates.
+              autoComplete='off'
+              onChangeRaw={event => {
+                const range = parseTypedRange((event.target as HTMLInputElement).value);
+                if (!range) return;
+                setTempStartDate(range[0]);
+                setTempEndDate(range[1]);
+              }}
               onChange={(dates: [Date | null, Date | null]) => {
                 const [start, end] = dates;
                 setTempStartDate(start);

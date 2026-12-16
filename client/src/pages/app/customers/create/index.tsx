@@ -1,3 +1,4 @@
+import { requirementOptions } from 'src/lib/requirements'
 import { GetServerSideProps } from 'next/types'
 import { format } from 'date-fns'
 import CustomerForm from '../CustomerForm'
@@ -143,7 +144,7 @@ export const getServerSideProps: GetServerSideProps<CustomerFormPageProps> = asy
       props: {
         customerData,
         customerTypes,
-        pickrequirement,
+        pickrequirement: requirementOptions(pickrequirement),
         paymentmode,
         deliveryPersons: serializedDeliveryPersons,
         deliveryAreas

@@ -15,12 +15,6 @@ const parseCalendarDate = (value: unknown) => {
   return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value ? null : value
 }
 
-const formatDisplayDate = (value: string) => {
-  const [year, month, day] = value.split('-')
-
-  return `${day}/${month}/${year}`
-}
-
 // Builds the WhatsApp message for one customer's bill. The totals are read back
 // from the same data the printed invoice uses so the message can never disagree
 // with the document it refers to.
@@ -63,6 +57,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         middlename: string | null
         lastname: string | null
         accountno: string | null
+        customertype: string | null
         telephoneres: string | null
         telephoneoffice: string | null
         ordertelephone: string | null
@@ -71,7 +66,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     >`
       SELECT o.orderid, to_char(o.invoicedate, 'YYYY-MM-DD') AS "invoiceday", o.orderqty, o.orderamount, COALESCE(od.returnqty, 0) AS "returnqty",
              COALESCE(od.unitprice, c.rate_per_bottle) AS "rate_per_bottle",
-             c.firstname, c.middlename, c.lastname, c.accountno,
+             c.firstname, c.middlename, c.lastname, c.accountno, c.customertype,
              c.telephoneres, c.telephoneoffice, o.telephone AS "ordertelephone", c.email
       FROM orders o
       LEFT JOIN customer c ON c.customerid = o.customerid
@@ -139,14 +134,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     // Name only the months still due, not the whole Sales Period: a customer
     // who paid September and October is billed for November alone.
-    const period = dueBillingPeriod(rangeStart, rangeEnd, first.invoiceday, rows[rows.length - 1].invoiceday)
+    const billedRows = rows.filter(row => Number(row.orderqty || 0) > 0 || Number(row.orderamount || 0) > 0)
+    const period = dueBillingPeriod(
+      rangeStart,
+      rangeEnd,
+      // A visit that only collected empty bottles is not due, so it names no month.
+      (billedRows.length ? billedRows : rows).map(row => row.invoiceday)
+    )
 
     const message = buildInvoiceWhatsAppMessage({
       customerName,
+      customerType: first.customertype,
       accountNo: first.accountno,
       invoiceNumber,
-      periodFrom: formatDisplayDate(period.from),
-      periodTo: formatDisplayDate(period.to),
+      period,
       bottlesDelivered,
       bottlesReturned,
       totalAmount,
@@ -163,7 +164,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       pdfUrl,
       // The same bill can go by email (Outlook) instead of WhatsApp.
       email: first.email?.trim() || null,
-      emailSubject: `Rivielle invoice ${invoiceNumber} (${formatDisplayDate(period.from)} to ${formatDisplayDate(period.to)})`,
+      emailSubject: `Rivielle invoice ${invoiceNumber} (${period})`,
       link: whatsappNumber ? buildWhatsAppLink(whatsappNumber, message) : null
     })
   } catch (error) {
