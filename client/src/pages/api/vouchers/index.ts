@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next/types';
-import { PrismaClient } from '@prisma/client'; 
+import { Prisma, PrismaClient } from '@prisma/client';
 import { vouchertypes } from 'src/constant';
 import { parseCalendarDate } from 'src/lib/calendar-date';
 
@@ -8,47 +8,66 @@ const prisma = new PrismaClient();
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method === 'GET') {
     try {
-      const { page = 1, limit = 10, searchText = '' } = req.query;
-      const pageNumber = parseInt(page as string);
-      const limitNumber = parseInt(limit as string);
+      const { page = 1, limit = 10, type = '', from = '', to = '' } = req.query;
+      const pageNumber = Math.max(1, parseInt(page as string) || 1);
+      const limitNumber = Math.min(100, Math.max(1, parseInt(limit as string) || 10));
       const offset = (pageNumber - 1) * limitNumber;
-      const searchPattern = `%${searchText}%`;
+      const searchText = String(req.query.searchText ?? '').trim();
 
-      // Build CASE expression for voucher type name lookup
-      const typeCase = vouchertypes
-        .map(t => `WHEN ${t.id} THEN '${t.name.replace(/'/g, "''")}'`)
-        .join(' ');
-      const typeCaseExpr = `CASE v.vouchertype ${typeCase} ELSE '' END`;
+      const fromDate = from ? parseCalendarDate(from) : null;
+      const toDate = to ? parseCalendarDate(to) : null;
+      const typeId = type === '' ? null : Number(type);
+      if (
+        (from && !fromDate) ||
+        (to && !toDate) ||
+        (typeId !== null && !vouchertypes.some(voucherType => voucherType.id === typeId))
+      ) {
+        return res.status(400).json({ message: 'Invalid voucher type or date' });
+      }
 
-      const vouchers = await prisma.$queryRawUnsafe<any[]>(
-        `
-        SELECT v.*, ${typeCaseExpr} AS vouchertype_name
-        FROM vouchers v
-        WHERE (
-          CAST(v.voucherno AS varchar) ILIKE $1
-          OR CAST(v.voucheramount AS varchar) ILIKE $1
-          OR CAST(v.voucherdate AS varchar) ILIKE $1
-          OR ${typeCaseExpr} ILIKE $1
-          OR COALESCE(v.description, '') ILIKE $1
-        )
-        ORDER BY v.voucherdate DESC NULLS LAST, v.id DESC
-        LIMIT $2
-        OFFSET $3
-      `,
-        searchPattern,
-        limitNumber,
-        offset
-      );
+      const conditions: Prisma.Sql[] = [];
+      if (typeId !== null) conditions.push(Prisma.sql`v.vouchertype = ${typeId}`);
+      if (fromDate) conditions.push(Prisma.sql`v.voucherdate >= ${String(from)}::date`);
+      if (toDate) conditions.push(Prisma.sql`v.voucherdate < ${String(to)}::date + 1`);
+      if (searchText) {
+        // Dates are searched the way the list shows them; "1/7/2026" finds 01/07/2026.
+        const asDate = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(searchText);
+        const pattern = asDate
+          ? `%${asDate[1].padStart(2, '0')}/${asDate[2].padStart(2, '0')}/${asDate[3]}%`
+          : `%${searchText}%`;
+        const matchingTypes = vouchertypes
+          .filter(voucherType => voucherType.name.toLowerCase().includes(searchText.toLowerCase()))
+          .map(voucherType => voucherType.id);
 
-      const totalCount = await prisma.vouchers.count();
+        conditions.push(Prisma.sql`(
+          CAST(v.voucherno AS varchar) ILIKE ${pattern}
+          OR CAST(v.voucheramount AS varchar) ILIKE ${pattern}
+          OR to_char(v.voucherdate, 'DD/MM/YYYY') ILIKE ${pattern}
+          OR COALESCE(v.description, '') ILIKE ${pattern}
+          ${matchingTypes.length ? Prisma.sql`OR v.vouchertype IN (${Prisma.join(matchingTypes)})` : Prisma.empty}
+        )`);
+      }
+      const where = conditions.length ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}` : Prisma.empty;
+
+      const [vouchers, counted] = await Promise.all([
+        prisma.$queryRaw<any[]>`
+          SELECT v.*
+          FROM vouchers v
+          ${where}
+          ORDER BY v.voucherdate DESC NULLS LAST, v.id DESC
+          LIMIT ${limitNumber}
+          OFFSET ${offset}
+        `,
+        prisma.$queryRaw<Array<{ count: number }>>`SELECT COUNT(*)::int AS count FROM vouchers v ${where}`,
+      ]);
 
       const typeMap = new Map(vouchertypes.map(t => [t.id, t.name]));
-      const decorated = (vouchers as any[]).map(v => ({
+      const decorated = vouchers.map(v => ({
         ...v,
         vouchertype: typeMap.get(v.vouchertype as number) ?? v.vouchertype,
       }));
 
-      return res.status(200).json({ data: decorated, count: totalCount });
+      return res.status(200).json({ data: decorated, count: counted[0].count });
     } catch (error) {
       console.error('Failed to fetch vouchers:', error);
       return res.status(400).json({ message: 'Something went wrong!' });

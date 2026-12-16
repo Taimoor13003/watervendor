@@ -1,59 +1,79 @@
-import React, { useEffect, useState, ChangeEvent, useRef, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
 import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
 import Button from '@mui/material/Button';
-import Fab from '@mui/material/Fab';
+import IconButton from '@mui/material/IconButton';
+import MenuItem from '@mui/material/MenuItem';
+import Alert from '@mui/material/Alert';
 import Icon from 'src/@core/components/icon';
 import { DataGrid, GridColDef, GridRenderCellParams } from '@mui/x-data-grid';
 import { useRouter } from 'next/router';
 import DatePickerWrapper from 'src/@core/styles/libs/react-datepicker';
 import DialougeComponent from './DialougeComponent';
-import QuickSearchToolbar from 'src/views/table/data-grid/QuickSearchToolbar';
-import { fromCalendarDate } from 'src/lib/calendar-date';
-import { formatDisplayDate } from 'src/lib/display-date';
+import CustomTextField from 'src/@core/components/mui/text-field';
+import DatePicker from 'react-datepicker';
+import { fromCalendarDate, toCalendarDateString } from 'src/lib/calendar-date';
+import { DISPLAY_DATE_FORMAT, formatDisplayDate } from 'src/lib/display-date';
 import axios from 'axios';
+
+const VOUCHER_TYPES = [
+  { value: '', label: 'All types' },
+  { value: '1', label: 'Payment Voucher' },
+  { value: '2', label: 'Received Voucher' },
+  { value: '0', label: 'Journal Voucher' },
+];
+
+const NO_FILTERS = { type: '', from: null as Date | null, to: null as Date | null, searchText: '' };
 
 const VoucherTable = () => {
   const [rows, setRows] = useState([]);
   const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 10 });
-  const [searchText, setSearchText] = useState<string>('');
+  const [filters, setFilters] = useState(NO_FILTERS);
   const [open, setOpen] = useState<boolean>(false);
   const [total, setTotal] = useState<number>(0);
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
-  const debounceTimeout = useRef<NodeJS.Timeout | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
-  // Updated fetchData function wrapped in useCallback
-  const fetchData = useCallback(async () => {
-    if (debounceTimeout.current) {
-      clearTimeout(debounceTimeout.current);
-    }
-    setIsLoading(true);
-    debounceTimeout.current = setTimeout(async () => {
-      const adjustedPage = paginationModel.page + 1;
-      const { data: { data, count } } = await axios.get(`/api/vouchers`, {
-        params: {
-          page: adjustedPage,
-          limit: paginationModel.pageSize,
-          searchText: searchText,
-        },
-      });
-      setRows(data);
-      setTotal(count);
-      setIsLoading(false);
-    }, 1200); // Adjust debounce delay as needed
-  }, [paginationModel.page, paginationModel.pageSize, searchText]);
+  const { type, searchText } = filters;
+  const from = toCalendarDateString(filters.from) ?? '';
+  const to = toCalendarDateString(filters.to) ?? '';
+  const datesReversed = Boolean(from && to && from > to);
 
-  const handleSearch = (event: ChangeEvent<HTMLInputElement>) => {
-    setSearchText(event.target.value);
-    setPaginationModel((prev) => ({ ...prev, page: 0 }));
+  // Every filter is applied by the server, so it looks through all vouchers and
+  // not only the ones on the page. Any change goes back to the first page.
+  const changeFilters = (change: Partial<typeof NO_FILTERS>) => {
+    setFilters(current => ({ ...current, ...change }));
+    setPaginationModel(current => ({ ...current, page: 0 }));
   };
 
   useEffect(() => {
-    fetchData();
-  }, [paginationModel.page, paginationModel.pageSize, searchText, fetchData]);
+    if (datesReversed) return;
+    let active = true;
+    setIsLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const { data: { data, count } } = await axios.get('/api/vouchers', {
+          params: { page: paginationModel.page + 1, limit: paginationModel.pageSize, searchText, type, from, to },
+        });
+        if (!active) return;
+        setRows(data);
+        setTotal(count);
+        setLoadError(false);
+      } catch (error) {
+        if (active) setLoadError(true);
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    }, 500);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [paginationModel.page, paginationModel.pageSize, searchText, type, from, to, datesReversed]);
 
   const columns: GridColDef[] = [
     {
@@ -149,7 +169,7 @@ const VoucherTable = () => {
             </Typography>
           </Box>
           <Box display='flex' gap={2} flexWrap='wrap'>
-            <Button variant='outlined' startIcon={<Icon icon='mdi:filter-variant' />} onClick={() => setSearchText('')}>
+            <Button variant='outlined' startIcon={<Icon icon='mdi:filter-variant' />} onClick={() => changeFilters(NO_FILTERS)}>
               Reset filters
             </Button>
             <Button
@@ -162,12 +182,91 @@ const VoucherTable = () => {
           </Box>
         </Box>
 
+        <Grid container spacing={4} alignItems='flex-start' sx={{ px: 5, py: 4 }}>
+          <Grid item xs={12} sm={6} md={3}>
+            <CustomTextField
+              select
+              fullWidth
+              id='voucher-type-filter'
+              label='Voucher Type'
+              value={type}
+              onChange={event => changeFilters({ type: event.target.value })}
+              SelectProps={{ displayEmpty: true }}
+            >
+              {VOUCHER_TYPES.map(option => (
+                <MenuItem key={option.value} value={option.value}>
+                  {option.label}
+                </MenuItem>
+              ))}
+            </CustomTextField>
+          </Grid>
+          <Grid item xs={6} sm={3} md={2}>
+            <DatePicker
+              id='voucher-from-filter'
+              selected={filters.from}
+              onChange={(date: Date | null) => changeFilters({ from: date })}
+              dateFormat={DISPLAY_DATE_FORMAT}
+              placeholderText='Any date'
+              autoComplete='off'
+              showMonthDropdown
+              showYearDropdown
+              dropdownMode='select'
+              customInput={<CustomTextField fullWidth label='From Date' />}
+            />
+          </Grid>
+          <Grid item xs={6} sm={3} md={2}>
+            <DatePicker
+              id='voucher-to-filter'
+              selected={filters.to}
+              onChange={(date: Date | null) => changeFilters({ to: date })}
+              dateFormat={DISPLAY_DATE_FORMAT}
+              placeholderText='Any date'
+              autoComplete='off'
+              showMonthDropdown
+              showYearDropdown
+              dropdownMode='select'
+              customInput={
+                <CustomTextField
+                  fullWidth
+                  label='To Date'
+                  error={datesReversed}
+                  helperText={datesReversed ? 'Must be on or after From Date' : undefined}
+                />
+              }
+            />
+          </Grid>
+          <Grid item xs={12} md={5}>
+            <CustomTextField
+              fullWidth
+              id='voucher-search'
+              label='Search'
+              placeholder='Voucher no, amount, date or description'
+              autoComplete='off'
+              value={searchText}
+              onChange={event => changeFilters({ searchText: event.target.value })}
+              InputProps={{
+                endAdornment: searchText ? (
+                  <IconButton size='small' aria-label='Clear search' onClick={() => changeFilters({ searchText: '' })}>
+                    <Icon fontSize='1.25rem' icon='tabler:x' />
+                  </IconButton>
+                ) : null,
+              }}
+            />
+          </Grid>
+        </Grid>
+        {loadError ? (
+          <Alert severity='error' sx={{ mx: 5, mb: 4 }}>
+            Could not load the vouchers. Please refresh the page.
+          </Alert>
+        ) : null}
+
         <DataGrid
+          disableColumnFilter
+          localeText={{ noRowsLabel: 'No voucher matches' }}
           autoHeight
           columns={columns}
           pageSizeOptions={[7, 10, 25, 50]}
           paginationModel={paginationModel}
-          slots={{ toolbar: QuickSearchToolbar }}
           onPaginationModelChange={setPaginationModel}
           paginationMode="server"
           rows={rows}
@@ -177,17 +276,6 @@ const VoucherTable = () => {
           sx={{
             '& .MuiSvgIcon-root': {
               fontSize: '1.125rem',
-            },
-          }}
-          slotProps={{
-            baseButton: {
-              size: 'medium',
-              variant: 'outlined',
-            },
-            toolbar: {
-              value: searchText,
-              clearSearch: () => setSearchText(''),
-              onChange: (event: ChangeEvent<HTMLInputElement>) => handleSearch(event),
             },
           }}
         />
