@@ -18,16 +18,20 @@ const printStyles = {
   '@media print': {
     [`body > *:not(#${PRINT_ID})`]: { display: 'none !important' },
     [`#${PRINT_ID}`]: { display: 'block !important' },
-    // The office printer crops every edge of the sheet (top line, the start of
-    // "Total", and ~5 rows at the bottom of each page went missing even with a
-    // 40 mm bottom margin), so the list is split into short fixed pages below,
-    // each well inside the paper, instead of letting the browser fill each sheet.
-    '@page': { size: 'A4 portrait', margin: '15mm 15mm 25mm' }
+    '@page': { size: 'A4 portrait', margin: 0 }
   }
 } as const
 
-// 35 rows plus the heading take about 220 mm of the 257 mm left on A4 after the
-// margins, leaving every page clear of the printer's cropped edges.
+// The white space round the list is made by the page itself, not by @page
+// margins: Chrome drops @page margins as soon as the print dialog's Margins is
+// anything but Default, and it remembers the last choice (the Delivery Tickets
+// print uses none). The list then started at the very edge of the sheet, where
+// the office printer cannot print: the heading and the start of "Total" were cut.
+const PAGE_PADDING = '14mm 15mm 0'
+
+// His sheets also print only as far as about 262 mm down (A4 is 297 mm), which
+// lost ~5 customers a page. The top space, heading, 35 rows and the Total row end
+// near 250 mm, and the next page starts by itself.
 const ROWS_PER_PAGE = 35
 
 const cell = { border: '1px solid #999', padding: '3px 6px', fontSize: '11px' } as const
@@ -167,6 +171,8 @@ const AccountRecievableTable: React.FC<AccountRecievableTableProps> = ({ month, 
             style={{
               fontFamily: 'Arial, sans-serif',
               color: '#000',
+              boxSizing: 'border-box',
+              padding: PAGE_PADDING,
               breakAfter: isLast ? 'auto' : 'page',
               pageBreakAfter: isLast ? 'auto' : 'always'
             }}
