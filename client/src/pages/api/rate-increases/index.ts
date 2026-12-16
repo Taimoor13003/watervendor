@@ -23,19 +23,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }),
       // Each customer's orders by day, folded into stretches at the same price.
       // Free bottles and visits that only collected empties say nothing of the rate.
+      //
+      // This must stay one pass over orders. The amount is always price x quantity,
+      // so order_details is not needed, and the "+ 0" keeps the planner off the
+      // customerid index: with both, 127k single-row lookups ran past Vercel's 10 s.
       prisma.$queryRaw<RunRow[]>`
-        WITH priced AS (
-          SELECT o.customerid, o.orderid, od.unitprice,
+        WITH priced AS MATERIALIZED (
+          SELECT o.customerid, o.orderid, (o.orderamount / o.orderqty)::int AS unitprice,
                  COALESCE(o.invoicedate, o.deliverydate, o.orderdate)::date AS day
           FROM orders o
-          JOIN customer c ON c.customerid = o.customerid
-          JOIN order_details od ON od.orderid = o.orderid
+          JOIN customer c ON c.customerid = o.customerid + 0
           WHERE COALESCE(o.isdeleted, false) = false
             AND COALESCE(c.isdeleted, false) = false
             AND COALESCE(o.orderstatus, '') NOT IN ('Cancel', 'Canceled')
             AND COALESCE(o.invoicedate, o.deliverydate, o.orderdate) IS NOT NULL
-            AND od.unitprice > 0
-            AND od.quantity > 0
+            AND o.orderamount > 0
+            AND o.orderqty > 0
         ), marked AS (
           SELECT *, CASE WHEN unitprice = LAG(unitprice) OVER w THEN 0 ELSE 1 END AS changed
           FROM priced

@@ -94,8 +94,9 @@ const RateIncreasesPage = () => {
     const load = async () => {
       try {
         const response = await authFetch('/api/rate-increases')
-        const body = await response.json()
-        if (!response.ok) throw new Error(body.error || 'Could not load the rate increases')
+        // A timeout answers with plain text, not JSON.
+        const body = await response.json().catch(() => ({}))
+        if (!response.ok || !body.result) throw new Error(body.error || 'Could not load the rate increases. Please press Retry.')
         if (active) setData(body.result)
       } catch (requestError) {
         if (active) setError(requestError instanceof Error ? requestError.message : 'Could not load the rate increases')

@@ -87,8 +87,9 @@ const NewCustomersPage = () => {
     const load = async () => {
       try {
         const response = await authFetch(`/api/new-customers?from=${fromDay}&to=${toDay}`)
-        const body = await response.json()
-        if (!response.ok) throw new Error(body.error || 'Could not load the new customers')
+        // A timeout answers with plain text, not JSON.
+        const body = await response.json().catch(() => ({}))
+        if (!response.ok || !body.result) throw new Error(body.error || 'Could not load the new customers. Please press Retry.')
         if (active) setData(body)
       } catch (requestError) {
         if (active) setError(requestError instanceof Error ? requestError.message : 'Could not load the new customers')
