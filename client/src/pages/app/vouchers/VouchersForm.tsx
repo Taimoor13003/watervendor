@@ -70,6 +70,7 @@ const VouchersForm: React.FC = () => {
     handleSubmit,
     reset,
     getValues,
+    setValue,
     formState: { errors, isSubmitting }
   } = useForm<FormValues>({
     resolver: yupResolver(schema),
@@ -141,8 +142,11 @@ const VouchersForm: React.FC = () => {
       credit: next.reduce((s, r) => s + r.credit, 0)
     })
 
-    // reset just debit & credit fields
-    reset({ ...vals, debitAmount: 0, creditAmount: 0 })
+    // Clear just the debit & credit fields. reset({...}) here also made these
+    // values the form's defaults, so after "Voucher created" the form came back
+    // with the last description, type and account instead of empty.
+    setValue('debitAmount', 0)
+    setValue('creditAmount', 0)
   }
 
   // 5) final submit
@@ -172,7 +176,17 @@ const VouchersForm: React.FC = () => {
       }
 
       toast.success('Voucher created!')
-      reset()
+      // A fresh form for the next voucher, dated today.
+      reset({
+        voucherNo: '',
+        vouchertype: '',
+        description: '',
+        // @ts-ignore
+        voucherdate: toCalendarDateString(new Date()),
+        accountCode: '',
+        creditAmount: 0,
+        debitAmount: 0
+      })
       setRows([])
       setTotals({ debit: 0, credit: 0 })
     } catch (err: any) {
