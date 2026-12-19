@@ -35,11 +35,31 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             'debitamount', vt.debitamount,
             'creditamount', vt.creditamount,
             'accountcode', vt.accountcode,
-            'chqno', vt.chqno
+            'accountname', COALESCE(ah.accountname, NULLIF(TRIM(CONCAT_WS(' ', c.firstname, c.lastname)), ''))
           )
+          ORDER BY vt.id
         ) AS transactions
       FROM vouchers v
       LEFT JOIN voucher_trans vt ON v.voucherno = vt.voucherno
+      -- The account's name, from its latest live record (as the account lists do).
+      LEFT JOIN LATERAL (
+        SELECT accountname
+        FROM accounts_head
+        WHERE accountcode = vt.accountcode
+          AND COALESCE(isdeleted, false) = false
+        ORDER BY id DESC
+        LIMIT 1
+      ) ah ON true
+      -- Customer accounts (RC-1894) are named after the customer.
+      LEFT JOIN LATERAL (
+        SELECT firstname, lastname
+        FROM customer
+        WHERE ah.accountname IS NULL
+          AND accountno = vt.accountcode
+          AND COALESCE(isdeleted, false) = false
+        ORDER BY id DESC
+        LIMIT 1
+      ) c ON true
       WHERE v.vouchertype = ${typeId}
         AND COALESCE(v.isdeleted, false) = false
         AND v.voucherdate >= ${start}::date

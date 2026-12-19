@@ -13,7 +13,6 @@ interface GeneralJournalReportProps {
     voucherno: string;
     voucherdate: string;
     accountcode: string;
-    chqno: string | null;
     debitamount: number;
     creditamount: number;
   }[];
@@ -24,7 +23,7 @@ const GeneralJournalReport: React.FC<GeneralJournalReportProps> = ({ data }) => 
   const [searchText, setSearchText] = useState<string>('');
   const [filteredData, setFilteredData] = useState(data);
 
-  const filterFields = ['voucherno', 'accountcode', 'chqno'];
+  const filterFields = ['voucherno', 'accountcode'];
 
   const escapeRegExp = (value: string) => value.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
 
@@ -44,10 +43,23 @@ const GeneralJournalReport: React.FC<GeneralJournalReportProps> = ({ data }) => 
     setFilteredData(searchValue.length ? filteredRows : data);
   };
 
+  // One line per account in the voucher; every column lists the lines in the
+  // same order, so a line's code, name, debit and credit sit side by side.
+  const lines = (row: any) => (row.transactions || []).filter((t: any) => t && (t.accountcode || t.debitamount || t.creditamount))
+  const lineList = (row: any, value: (t: any) => React.ReactNode) => (
+    <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+      {lines(row).map((t: any, index: number) => (
+        <li key={index} style={{ lineHeight: '1.6rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {value(t)}
+        </li>
+      ))}
+    </ul>
+  )
+
   const columns: GridColDef[] = [
     {
-      flex: 0.2,
-      minWidth: 150,
+      flex: 0.12,
+      minWidth: 110,
       field: 'voucherno',
       headerName: 'Voucher #',
       renderCell: (params: GridRenderCellParams) => (
@@ -57,8 +69,8 @@ const GeneralJournalReport: React.FC<GeneralJournalReportProps> = ({ data }) => 
       ),
     },
     {
-      flex: 0.2,
-      minWidth: 150,
+      flex: 0.13,
+      minWidth: 120,
       field: 'voucherdate',
       headerName: 'Voucher Date',
       renderCell: (params: GridRenderCellParams) => (
@@ -68,60 +80,40 @@ const GeneralJournalReport: React.FC<GeneralJournalReportProps> = ({ data }) => 
       ),
     },
     {
-      flex: 0.2,
-      minWidth: 150,
+      flex: 0.13,
+      minWidth: 120,
       field: 'accountcode',
       headerName: 'Account Code',
-      renderCell: (params: GridRenderCellParams) => {
-        return (
-          <ul style={{ margin: 0, padding: '0 0 0 1rem', listStyle: "none" }}>
-            {params.row.transactions.map((transaction: any, index: number) => (
-              <li key={index}>{transaction.accountcode}</li>
-            ))}
-          </ul>
-        );
-      },
+      sortable: false,
+      renderCell: (params: GridRenderCellParams) => lineList(params.row, t => t.accountcode || '-'),
     },
     {
-      flex: 0.2,
-      minWidth: 150,
-      field: 'chqno',
-      headerName: 'Invoice / Chq',
-      renderCell: (params: GridRenderCellParams) => (
-        <Typography variant="body2" sx={{ color: 'text.primary' }}>
-          {params.row.chqno || 'N/A'}
-        </Typography>
-      ),
+      flex: 0.3,
+      minWidth: 200,
+      field: 'accountname',
+      headerName: 'Account Name',
+      sortable: false,
+      renderCell: (params: GridRenderCellParams) => lineList(params.row, t => t.accountname || '-'),
     },
     {
-      flex: 0.2,
-      minWidth: 150,
+      flex: 0.16,
+      minWidth: 120,
       field: 'debitamount',
       headerName: 'Debit Amount',
-      renderCell: (params: GridRenderCellParams) => {
-        const obj = params.row.transactions.find((transaction: any) => transaction.debitamount > 0) || {}
-        return (
-          <ul style={{ margin: 0, padding: '0 0 0 1rem', listStyle: "none" }}>
-            <li>{obj?.debitamount || 0}</li>
-            <li>{obj?.creditamount || 0}</li>
-          </ul>
-        );
-      },
+      sortable: false,
+      align: 'right',
+      headerAlign: 'right',
+      renderCell: (params: GridRenderCellParams) => lineList(params.row, t => Number(t.debitamount || 0).toLocaleString('en-US')),
     },
     {
-      flex: 0.2,
-      minWidth: 150,
+      flex: 0.16,
+      minWidth: 120,
       field: 'creditamount',
       headerName: 'Credit Amount',
-      renderCell: (params: GridRenderCellParams) => {
-        const obj = params.row.transactions.find((transaction: any) => transaction.creditamount > 0) || {}
-        return (
-          <ul style={{ margin: 0, padding: '0 0 0 1rem', listStyle: "none" }}>
-            <li>{obj?.debitamount || 0}</li>
-            <li>{obj?.creditamount || 0}</li>
-          </ul>
-        );
-      },
+      sortable: false,
+      align: 'right',
+      headerAlign: 'right',
+      renderCell: (params: GridRenderCellParams) => lineList(params.row, t => Number(t.creditamount || 0).toLocaleString('en-US')),
     },
   ];
 
@@ -141,7 +133,9 @@ const GeneralJournalReport: React.FC<GeneralJournalReportProps> = ({ data }) => 
           onPaginationModelChange={setPaginationModel}
           rows={data}
           getRowId={(row) => row.voucherno}
+          getRowHeight={() => 'auto'}
           sx={{
+            '& .MuiDataGrid-cell': { py: 1.5, alignItems: 'flex-start' },
             '& .MuiSvgIcon-root': {
               fontSize: '1.125rem',
             },
