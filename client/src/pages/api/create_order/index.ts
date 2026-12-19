@@ -59,8 +59,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(400).json({ message: 'Enter the bottles delivered or the bottles returned' });
     }
 
+    // Same row Create Order shows: customerid is not unique in the imported
+    // data, so skip deleted copies and take the newest live one.
     const customer = await prisma.customer.findFirst({
-      where: { customerid: parsedCustomerId }
+      where: { customerid: parsedCustomerId, OR: [{ isdeleted: false }, { isdeleted: null }] },
+      orderBy: { id: 'desc' }
     });
 
     if (!customer || customer.rate_per_bottle === null || customer.rate_per_bottle === undefined) {

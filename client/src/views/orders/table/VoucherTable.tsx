@@ -17,6 +17,9 @@ import DatePicker from 'react-datepicker';
 import { fromCalendarDate, toCalendarDateString } from 'src/lib/calendar-date';
 import { DISPLAY_DATE_FORMAT, formatDisplayDate } from 'src/lib/display-date';
 import axios from 'axios';
+import toast from 'react-hot-toast';
+import { authHeaders } from 'src/lib/api-client';
+import { apiErrorMessage } from 'src/lib/api-error';
 
 const VOUCHER_TYPES = [
   { value: '', label: 'All types' },
@@ -32,6 +35,9 @@ const VoucherTable = () => {
   const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 10 });
   const [filters, setFilters] = useState(NO_FILTERS);
   const [open, setOpen] = useState<boolean>(false);
+  const [voucherToDelete, setVoucherToDelete] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [total, setTotal] = useState<number>(0);
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
@@ -73,7 +79,24 @@ const VoucherTable = () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [paginationModel.page, paginationModel.pageSize, searchText, type, from, to, datesReversed]);
+  }, [paginationModel.page, paginationModel.pageSize, searchText, type, from, to, datesReversed, reloadKey]);
+
+  // The Delete button only showed a placeholder alert and deleted nothing.
+  const handleConfirmDelete = async () => {
+    if (!voucherToDelete || deleting) return;
+    setDeleting(true);
+    try {
+      await axios.delete('/api/vouchers', { params: { id: voucherToDelete }, headers: await authHeaders() });
+      toast.success('Voucher deleted');
+      setOpen(false);
+      setVoucherToDelete(null);
+      setReloadKey(key => key + 1);
+    } catch (error) {
+      toast.error(apiErrorMessage(error, 'Failed to delete voucher'));
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const columns: GridColDef[] = [
     {
@@ -132,7 +155,13 @@ const VoucherTable = () => {
           <Button variant='contained' onClick={() => router.push(`/app/vouchers/edit?voucherid=${params.row.id}`)}>
             Edit
           </Button>
-          <Button variant='contained' onClick={() => setOpen(true)}>
+          <Button
+            variant='contained'
+            onClick={() => {
+              setVoucherToDelete(params.row.id);
+              setOpen(true);
+            }}
+          >
             Delete
           </Button>
         </Box>
@@ -281,7 +310,7 @@ const VoucherTable = () => {
         />
       </DatePickerWrapper>
 
-      <DialougeComponent open={open} setOpen={setOpen} onDelete={() => alert("Delete Function")} />
+      <DialougeComponent open={open} setOpen={setOpen} onDelete={handleConfirmDelete} />
     </Card>
   );
 };

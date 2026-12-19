@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   Card, Grid, Button, CardHeader, CardContent,
   CircularProgress, Box, Autocomplete, TextField
@@ -48,6 +48,7 @@ const freshValues = () => ({ ...defaultValues, orderDate: businessTodayDate() as
 // @ts-ignore
 const FormValidationSchema = ({ customers }) => {
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null)
+  const [loadingCustomer, setLoadingCustomer] = useState(false)
   const {
     control,
     handleSubmit,
@@ -102,9 +103,17 @@ const FormValidationSchema = ({ customers }) => {
     }
   }
 
+  // Each pick gets a number; a slow reply for an earlier pick must not fill
+  // the form after the customer was changed.
+  const customerPick = useRef(0)
+
   const handleCustomerChange = async (customer: any) => {
+    const pick = ++customerPick.current
+    const fill = { shouldValidate: true, shouldDirty: true }
+
     if (!customer) {
       setSelectedCustomer(null)
+      setLoadingCustomer(false)
       setValue('customerid', '')
       setValue('paymentMode', '')
       setValue('deliveryAddress', '')
@@ -115,19 +124,35 @@ const FormValidationSchema = ({ customers }) => {
     }
 
     setSelectedCustomer(customer)
-    setValue('customerid', customer.customerid)
+    setValue('customerid', customer.customerid, fill)
+    // Clear the last customer's details at once, so they cannot be saved
+    // against this one while its own details are loading.
+    setValue('paymentMode', customer.paymentmode || '')
+    setValue('deliveryAddress', '')
+    setValue('unitPrice', '')
+    setValue('telephone', customer.telephoneres || '')
+    setLoadingCustomer(true)
 
+    const url = `/api/customer-info?id=${customer.customerid}&rowid=${customer.id ?? ''}`
     try {
-      const res = await authFetch(`/api/customer-info?id=${customer.customerid}`)
-      if (!res.ok) throw new Error(`customer-info ${res.status}`)
+      // One retry: a single failed request (Vercel cold start, weak signal)
+      // used to leave the rate and address empty.
+      let res = await authFetch(url).catch(() => null)
+      if (!res?.ok && res?.status !== 404) res = await authFetch(url)
+      if (pick !== customerPick.current) return
+      if (!res || !res.ok) throw new Error(`customer-info ${res?.status}`)
       const data = await res.json()
-      setValue('paymentMode', data.paymentmode || '')
-      setValue('deliveryAddress', data.addressres || '')
-      setValue('unitPrice', data.rate_per_bottle || '')
-      setValue('telephone', data.telephoneres || '')
+      if (pick !== customerPick.current) return
+      setValue('paymentMode', data.paymentmode || customer.paymentmode || '', fill)
+      setValue('deliveryAddress', data.addressres || '', fill)
+      setValue('unitPrice', data.rate_per_bottle || '', fill)
+      setValue('telephone', data.telephoneres || customer.telephoneres || '', fill)
     } catch (error) {
+      if (pick !== customerPick.current) return
       console.error('Failed to fetch customer details:', error)
       toast.error('Could not load this customer\'s rate and address. Please pick the customer again.')
+    } finally {
+      if (pick === customerPick.current) setLoadingCustomer(false)
     }
   };
 
@@ -344,7 +369,7 @@ const FormValidationSchema = ({ customers }) => {
             </Grid>
 
             <Grid item xs={12}>
-              <Button type='submit' variant='contained' disabled={submitting}>Submit</Button>
+              <Button type='submit' variant='contained' disabled={submitting || loadingCustomer}>Submit</Button>
             </Grid>
 
 

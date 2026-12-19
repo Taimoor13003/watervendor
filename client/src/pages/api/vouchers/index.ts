@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next/types';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { vouchertypes } from 'src/constant';
 import { parseCalendarDate } from 'src/lib/calendar-date';
+import { requireApiAuth } from 'src/lib/require-invoice-auth';
 
 const prisma = new PrismaClient();
 
@@ -25,7 +26,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(400).json({ message: 'Invalid voucher type or date' });
       }
 
-      const conditions: Prisma.Sql[] = [];
+      // Deleted vouchers (Delete button, or a payment taken back) stay in the
+      // table for history but are not listed.
+      const conditions: Prisma.Sql[] = [Prisma.sql`COALESCE(v.isdeleted, false) = false`];
       if (typeId !== null) conditions.push(Prisma.sql`v.vouchertype = ${typeId}`);
       if (fromDate) conditions.push(Prisma.sql`v.voucherdate >= ${String(from)}::date`);
       if (toDate) conditions.push(Prisma.sql`v.voucherdate < ${String(to)}::date + 1`);
@@ -139,8 +142,32 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     } finally {
       await prisma.$disconnect();
     }
+  } else if (req.method === 'DELETE') {
+    if (!(await requireApiAuth(req, res))) return;
+
+    // Soft delete, like receipt vouchers: Account Reports and Monthly Profit
+    // already skip vouchers marked isdeleted.
+    const id = Number(req.query.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ message: 'A valid voucher id is required' });
+    }
+    try {
+      const updated = await prisma.vouchers.updateMany({
+        where: { id, OR: [{ isdeleted: false }, { isdeleted: null }] },
+        data: { isdeleted: true, modifydate: new Date() },
+      });
+      if (updated.count === 0) {
+        return res.status(404).json({ message: 'Voucher not found or already deleted' });
+      }
+
+      return res.status(200).json({ message: 'Voucher deleted' });
+    } catch (error) {
+      console.error('Error deleting voucher:', error);
+
+      return res.status(500).json({ message: 'Failed to delete voucher' });
+    }
   } else {
-    res.setHeader('Allow', ['GET', 'POST']);
+    res.setHeader('Allow', ['GET', 'POST', 'DELETE']);
     res.status(405).end(`Method ${req.method} Not Allowed`);
   }
 }

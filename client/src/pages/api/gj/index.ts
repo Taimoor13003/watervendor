@@ -41,6 +41,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       FROM vouchers v
       LEFT JOIN voucher_trans vt ON v.voucherno = vt.voucherno
       WHERE v.vouchertype = ${typeId}
+        AND COALESCE(v.isdeleted, false) = false
         AND v.voucherdate >= ${start}::date
         AND v.voucherdate < (${end}::date + INTERVAL '1 day')
       GROUP BY v.voucherno, v.voucherdate
