@@ -23,7 +23,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     const vouchertrans = await prisma.voucher_trans.findMany({
-      where: { voucherno: voucherData.voucherno ?? undefined }
+      where: { voucherno: voucherData.voucherno ?? undefined },
+      orderBy: { id: 'asc' }
     });
 
     const serializedVoucher = {

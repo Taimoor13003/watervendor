@@ -17,7 +17,7 @@ import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import * as yup from 'yup'
 import toast from 'react-hot-toast'
-import { useForm, Controller } from 'react-hook-form'
+import { useForm, useFieldArray, Controller } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import { useRouter } from 'next/router'
 import { vouchertypes } from 'src/constant'
@@ -53,11 +53,25 @@ const schema = yup.object().shape({
   voucherno: yup.number().typeError('Voucher number is required').required('Voucher number is required'),
   voucheramount: yup.number().typeError('Amount must be a number').required('Amount is required'),
   voucherDate: yup.date().nullable().required('Voucher date is required'),
-  accountcode: yup.string().required('Account code is required'),
-  chqno: yup.string().required('Cheque no is required'),
-  debitamount: yup.number().typeError('Debit must be a number').required('Debit amount is required'),
-  creditamount: yup.number().typeError('Credit must be a number').required('Credit amount is required')
+  lines: yup.array().of(
+    yup.object().shape({
+      accountcode: yup.string().required('Account code is required'),
+      // Optional: cash vouchers have no cheque.
+      chqno: yup.string(),
+      debitamount: yup.number().typeError('Debit must be a number').required('Debit amount is required'),
+      creditamount: yup.number().typeError('Credit must be a number').required('Credit amount is required')
+    })
+  )
 })
+
+const toLines = (vouchertrans: VoucherTrans[]) =>
+  vouchertrans.map(t => ({
+    lineid: t.id,
+    accountcode: t.accountcode ?? '',
+    chqno: t.chqno ?? '',
+    debitamount: t.debitamount ?? 0,
+    creditamount: t.creditamount ?? 0
+  }))
 
 const EditVoucherForm = ({ vouchers, vouchertrans }: VoucherProps) => {
   const router = useRouter()
@@ -73,13 +87,6 @@ const EditVoucherForm = ({ vouchers, vouchertrans }: VoucherProps) => {
     voucherdate: null
   }
 
-  const voucherTransaction = vouchertrans[0] || {
-    accountcode: '',
-    chqno: '',
-    debitamount: 0,
-    creditamount: 0
-  }
-
   const {
     control,
     handleSubmit,
@@ -92,14 +99,14 @@ const EditVoucherForm = ({ vouchers, vouchertrans }: VoucherProps) => {
       voucherno: voucher.voucherno ?? 0,
       voucheramount: voucher.voucheramount ?? 0,
       voucherDate: fromCalendarDate(voucher.voucherdate),
-      accountcode: voucherTransaction.accountcode ?? '',
-      chqno: voucherTransaction.chqno ?? '',
-      debitamount: voucherTransaction.debitamount ?? 0,
-      creditamount: voucherTransaction.creditamount ?? 0
+      lines: toLines(vouchertrans)
     },
     mode: 'onChange',
     resolver: yupResolver(schema)
   })
+
+  // Every line of the voucher, so a save keeps both sides of the entry.
+  const { fields: lineFields } = useFieldArray({ control, name: 'lines' })
 
   useEffect(() => {
     const loadAccountCodes = async () => {
@@ -131,10 +138,7 @@ const EditVoucherForm = ({ vouchers, vouchertrans }: VoucherProps) => {
       voucherno: voucher.voucherno ?? 0,
       voucheramount: voucher.voucheramount ?? 0,
       voucherDate: fromCalendarDate(voucher.voucherdate),
-      accountcode: voucherTransaction.accountcode ?? '',
-      chqno: voucherTransaction.chqno ?? '',
-      debitamount: voucherTransaction.debitamount ?? 0,
-      creditamount: voucherTransaction.creditamount ?? 0
+      lines: toLines(vouchertrans)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voucher.id])
@@ -157,10 +161,13 @@ const EditVoucherForm = ({ vouchers, vouchertrans }: VoucherProps) => {
       // The picked calendar day, so the date cannot shift back a day.
       voucherdate: toCalendarDateString(formData.voucherDate),
       voucheramount: toNumberOrNull(formData.voucheramount),
-      accountcode: formData.accountcode,
-      chqno: formData.chqno,
-      debitamount: toNumberOrNull(formData.debitamount),
-      creditamount: toNumberOrNull(formData.creditamount)
+      transactions: formData.lines.map((line: any) => ({
+        id: line.lineid,
+        accountcode: line.accountcode,
+        chqno: line.chqno,
+        debitamount: toNumberOrNull(line.debitamount),
+        creditamount: toNumberOrNull(line.creditamount)
+      }))
     }
 
     try {
@@ -300,80 +307,84 @@ const EditVoucherForm = ({ vouchers, vouchertrans }: VoucherProps) => {
               <Divider sx={{ mt: 1, mb: 3 }} />
             </Grid>
 
-            <Grid item xs={12} sm={6}>
-              <Controller
-                name='accountcode'
-                control={control}
-                render={({ field }) => (
-                  <FormControl fullWidth error={Boolean(errors.accountcode)}>
-                    <InputLabel>Account Code</InputLabel>
-                    <Select {...field} label='Account Code'>
-                      {accounts.map(acc => (
-                        <MenuItem key={acc.accountcode} value={acc.accountcode}>
-                          {acc.accountcode} – {acc.accountname}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                    <FormHelperText>{errors.accountcode?.message as string}</FormHelperText>
-                  </FormControl>
-                )}
-              />
-            </Grid>
-
-            <Grid item xs={12} sm={6}>
-              <Controller
-                name='chqno'
-                control={control}
-                render={({ field }) => (
-                  <TextField
-                    {...field}
-                    fullWidth
-                    label='Cheque Number'
-                    placeholder='Cheque Number'
-                    error={Boolean(errors.chqno)}
-                    helperText={errors.chqno?.message}
+            {lineFields.map((line, index) => (
+              <React.Fragment key={line.id}>
+                <Grid item xs={12} sm={6}>
+                  <Controller
+                    name={`lines.${index}.accountcode`}
+                    control={control}
+                    render={({ field }) => (
+                      <FormControl fullWidth error={Boolean(errors.lines?.[index]?.accountcode)}>
+                        <InputLabel>Account Code</InputLabel>
+                        <Select {...field} label='Account Code'>
+                          {accounts.map(acc => (
+                            <MenuItem key={acc.accountcode} value={acc.accountcode}>
+                              {acc.accountcode} – {acc.accountname}
+                            </MenuItem>
+                          ))}
+                        </Select>
+                        <FormHelperText>{errors.lines?.[index]?.accountcode?.message as string}</FormHelperText>
+                      </FormControl>
+                    )}
                   />
-                )}
-              />
-            </Grid>
+                </Grid>
 
-            <Grid item xs={12} sm={6}>
-              <Controller
-                name='debitamount'
-                control={control}
-                render={({ field }) => (
-                  <TextField
-                    {...field}
-                    fullWidth
-                    label='Debit Amount'
-                    placeholder='Debit Amount'
-                    type='number'
-                    inputProps={{ min: 0, step: '0.01' }}
-                    error={Boolean(errors.debitamount)}
-                    helperText={errors.debitamount?.message}
+                <Grid item xs={12} sm={6}>
+                  <Controller
+                    name={`lines.${index}.chqno`}
+                    control={control}
+                    render={({ field }) => (
+                      <TextField
+                        {...field}
+                        fullWidth
+                        label='Cheque Number'
+                        placeholder='Cheque Number'
+                        error={Boolean(errors.lines?.[index]?.chqno)}
+                        helperText={errors.lines?.[index]?.chqno?.message}
+                      />
+                    )}
                   />
-                )}
-              />
-            </Grid>
+                </Grid>
 
-            <Grid item xs={12} sm={6}>
-              <Controller
-                name='creditamount'
-                control={control}
-                render={({ field }) => (
-                  <TextField
-                    {...field}
-                    fullWidth
-                    label='Credit Amount'
-                    placeholder='Credit Amount'
-                    type='number'
-                    inputProps={{ min: 0, step: '0.01' }}
-                    error={Boolean(errors.creditamount)}
-                    helperText={errors.creditamount?.message}
+                <Grid item xs={12} sm={6}>
+                  <Controller
+                    name={`lines.${index}.debitamount`}
+                    control={control}
+                    render={({ field }) => (
+                      <TextField
+                        {...field}
+                        fullWidth
+                        label='Debit Amount'
+                        placeholder='Debit Amount'
+                        type='number'
+                        inputProps={{ min: 0, step: '0.01' }}
+                        error={Boolean(errors.lines?.[index]?.debitamount)}
+                        helperText={errors.lines?.[index]?.debitamount?.message}
+                      />
+                    )}
                   />
-                )}
-              />
-            </Grid>
+                </Grid>
+
+                <Grid item xs={12} sm={6}>
+                  <Controller
+                    name={`lines.${index}.creditamount`}
+                    control={control}
+                    render={({ field }) => (
+                      <TextField
+                        {...field}
+                        fullWidth
+                        label='Credit Amount'
+                        placeholder='Credit Amount'
+                        type='number'
+                        inputProps={{ min: 0, step: '0.01' }}
+                        error={Boolean(errors.lines?.[index]?.creditamount)}
+                        helperText={errors.lines?.[index]?.creditamount?.message}
+                      />
+                    )}
+                  />
+                </Grid>
+              </React.Fragment>
+            ))}
 
             <Grid item xs={12}>
               <Box display='flex' gap={2}>
