@@ -2,6 +2,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next/types'
 import prisma from 'src/lib/prisma'
 import { parseDeliveryDays, saveDeliveryDays } from 'src/lib/delivery-days'
+import { parseTruckId, saveCustomerTruck } from 'src/lib/delivery-trucks'
 
 // Arbitrary but fixed key: serialises customer id / account number allocation.
 const CUSTOMER_NUMBER_LOCK = 918273647
@@ -107,8 +108,6 @@ export default async function handler(
               ? body.isdepositvoucherdone
               : false,
           rate_per_bottle: ratePerBottleValue,
-          delivery_person:
-            body.delivery_person ? parseInt(body.delivery_person, 10) : null,
           istaxable:
             typeof body.istaxable === 'boolean'
               ? body.istaxable
@@ -122,6 +121,8 @@ export default async function handler(
 
       // The days ticked on the form decide which days this customer's ticket prints.
       await saveDeliveryDays(tx, maxCid + 1, parseDeliveryDays(body.deliverydays))
+
+      await saveCustomerTruck(tx, maxCid + 1, parseTruckId(body.truckid))
 
       return created
     })

@@ -12,6 +12,8 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { FormControl, InputLabel, Select, MenuItem, FormHelperText, CircularProgress, Box, Divider, Typography, FormControlLabel, Switch, RadioGroup, Radio } from '@mui/material';
 import { useRouter } from 'next/router';
 import { FormValues, CustomerDataFromServer } from './edit';
+import DeliveryTruckField from 'src/views/customers/DeliveryTruckField';
+import type { DeliveryTruck } from 'src/lib/delivery-trucks';
 import DeliveryDaysField from 'src/views/customers/DeliveryDaysField';
 
 const RequiredLabel = ({ label }: { label: string }) => (
@@ -28,9 +30,7 @@ type EditCustomerFormProps = {
   paymentmode: {
     paymentmode: string | number | readonly string[] | undefined; id: number; requirement: string
   }[];
-  deliveryPersons: {
-    lastname: string; id: number; empid: string; employeecode: string; firstname: string; middlename: string
-  }[];
+  deliveryTrucks: DeliveryTruck[];
   deliveryAreas: { id: number; deliveryarea: string }[];
 };
 
@@ -64,7 +64,7 @@ const schema = yup.object().shape({
     .matches(/^\d*(\.\d{1,2})?$/, 'Up to 2 decimal places, e.g. 10.50')
     .nullable()
     .transform(v => (v === '' ? null : v)),
-  delivery_person: yup.string(),
+  truckid: yup.string(),
   customerid: yup.string(),
   rate_per_bottle: yup
     .string()
@@ -78,42 +78,40 @@ const EditCustomerForm = ({
   customerTypes,
   pickrequirement,
   paymentmode,
-  deliveryPersons,
+  deliveryTrucks,
   deliveryAreas = []
 }: EditCustomerFormProps) => {
-  const { delivery_person, ...restOfCustomerData } = customerData;
-
   const coerce = (val: any) => (val === null || val === undefined ? '' : String(val));
 
   const { control, handleSubmit, formState: { errors } } = useForm<FormValues>({
     defaultValues: {
-      ...restOfCustomerData,
-      firstname: coerce(restOfCustomerData.firstname),
-      lastname: coerce(restOfCustomerData.lastname),
-      datefirstcontacted: coerce(restOfCustomerData.datefirstcontacted),
-      customertype: coerce(restOfCustomerData.customertype),
-      dateofbirth: coerce(restOfCustomerData.dateofbirth),
-      accountno: coerce(restOfCustomerData.accountno),
-      telephoneres: coerce(restOfCustomerData.telephoneres),
-      telephoneoffice: coerce(restOfCustomerData.telephoneoffice),
-      addressres: coerce(restOfCustomerData.addressres),
-      email: coerce(restOfCustomerData.email),
-      deliverydate: coerce(restOfCustomerData.deliverydate),
-      deliveryarea: coerce(restOfCustomerData.deliveryarea),
-      paymentmode: coerce(restOfCustomerData.paymentmode),
-      notes: coerce(restOfCustomerData.notes),
-      addressoffice: coerce(restOfCustomerData.addressoffice),
-      depositamount: coerce(restOfCustomerData.depositamount),
-      requirement: coerce(restOfCustomerData.requirement),
-      reqbottles: coerce(restOfCustomerData.reqbottles),
-      tax: coerce(restOfCustomerData.tax),
-      customerid: coerce(restOfCustomerData.customerid),
-      rate_per_bottle: coerce(restOfCustomerData.rate_per_bottle),
-      istaxable: restOfCustomerData.istaxable ?? false,
-      isdepositvoucherdone: restOfCustomerData.isdepositvoucherdone ?? false,
-      gender: restOfCustomerData.gender ?? 'Mr',
-      deliverydays: restOfCustomerData.deliverydays ?? [],
-      delivery_person: delivery_person?.empid || '',
+      ...customerData,
+      firstname: coerce(customerData.firstname),
+      lastname: coerce(customerData.lastname),
+      datefirstcontacted: coerce(customerData.datefirstcontacted),
+      customertype: coerce(customerData.customertype),
+      dateofbirth: coerce(customerData.dateofbirth),
+      accountno: coerce(customerData.accountno),
+      telephoneres: coerce(customerData.telephoneres),
+      telephoneoffice: coerce(customerData.telephoneoffice),
+      addressres: coerce(customerData.addressres),
+      email: coerce(customerData.email),
+      deliverydate: coerce(customerData.deliverydate),
+      deliveryarea: coerce(customerData.deliveryarea),
+      paymentmode: coerce(customerData.paymentmode),
+      notes: coerce(customerData.notes),
+      addressoffice: coerce(customerData.addressoffice),
+      depositamount: coerce(customerData.depositamount),
+      requirement: coerce(customerData.requirement),
+      reqbottles: coerce(customerData.reqbottles),
+      tax: coerce(customerData.tax),
+      customerid: coerce(customerData.customerid),
+      rate_per_bottle: coerce(customerData.rate_per_bottle),
+      istaxable: customerData.istaxable ?? false,
+      isdepositvoucherdone: customerData.isdepositvoucherdone ?? false,
+      gender: customerData.gender ?? 'Mr',
+      deliverydays: customerData.deliverydays ?? [],
+      truckid: coerce(customerData.truckid),
     },
     mode: 'onChange',
     resolver: yupResolver(schema)
@@ -286,6 +284,16 @@ const EditCustomerForm = ({
                     </Select>
                     {errors.paymentmode && <FormHelperText>{errors.paymentmode.message}</FormHelperText>}
                   </FormControl>
+                )}
+              />
+            </Grid>
+
+            <Grid item xs={12} sm={6}>
+              <Controller
+                name='truckid'
+                control={control}
+                render={({ field }) => (
+                  <DeliveryTruckField trucks={deliveryTrucks} value={field.value || ''} onChange={field.onChange} />
                 )}
               />
             </Grid>

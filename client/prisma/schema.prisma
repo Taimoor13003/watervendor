@@ -519,3 +519,19 @@ model customer_invoice_numbers {
   orderids   Int[]
   createdat  DateTime? @default(now()) @db.Timestamp(6)
 }
+
+// The delivery trucks, and which one serves each customer. Web only: the RMS has
+// neither. Kept off the customer table; docs/kb/delivery-trucks.sql creates both.
+model delivery_trucks {
+  id        Int               @id @default(autoincrement())
+  name      String            @unique @db.VarChar(50)
+  customers customer_trucks[]
+}
+
+model customer_trucks {
+  customerid Int             @id
+  truckid    Int
+  truck      delivery_trucks @relation(fields: [truckid], references: [id])
+
+  @@index([truckid])
+}

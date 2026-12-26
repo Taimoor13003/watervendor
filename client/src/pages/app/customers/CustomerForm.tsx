@@ -1,4 +1,4 @@
-import React, { ReactNode, useState } from 'react';
+import React, { useState } from 'react';
 import Card from '@mui/material/Card';
 import Grid from '@mui/material/Grid';
 import Button from '@mui/material/Button';
@@ -13,6 +13,8 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { FormControl, InputLabel, Select, MenuItem, FormHelperText, Dialog, DialogTitle, DialogContent, DialogActions, Divider, Typography, FormControlLabel, Switch, RadioGroup, Radio, CircularProgress, Box } from '@mui/material';
 import { useRouter } from 'next/router';
 import DeliveryDaysField from 'src/views/customers/DeliveryDaysField';
+import DeliveryTruckField from 'src/views/customers/DeliveryTruckField';
+import type { DeliveryTruck } from 'src/lib/delivery-trucks';
 import type { DeliveryDayKey } from 'src/lib/delivery-days';
 
 const RequiredLabel = ({ label }: { label: string }) => (
@@ -40,7 +42,7 @@ type FormValues = {
   addressoffice: string;
   depositamount: string;
   requirement: string;
-  delivery_person: string;
+  truckid: string;
   reqbottles: string;
   tax: string;
   rate_per_bottle: string;
@@ -56,14 +58,7 @@ type EditCustomerFormProps = {
   customerTypes: { id: number; customertype: string }[];
   pickrequirement: { id: number; requirement: string }[];
   paymentmode: { id: number; paymentmode: string }[];
-  deliveryPersons: {
-    lastname: ReactNode;
-    id: number;
-    empid: number;
-    employeecode: string;
-    firstname: string;
-    middlename: string;
-  }[];
+  deliveryTrucks: DeliveryTruck[];
   deliveryAreas: { id: number; deliveryarea: string }[];
 };
 
@@ -109,7 +104,7 @@ const EditCustomerForm = ({
   customerTypes,
   pickrequirement,
   paymentmode,
-  deliveryPersons,
+  deliveryTrucks,
   deliveryAreas,
 }: EditCustomerFormProps) => {
 
@@ -348,22 +343,12 @@ const EditCustomerForm = ({
               />
             </Grid>
 
-            {/* Delivery Person Dropdown */}
             <Grid item xs={12} sm={6}>
               <Controller
-                name="delivery_person"
+                name='truckid'
                 control={control}
                 render={({ field }) => (
-                  <FormControl fullWidth>
-                    <InputLabel>Delivery Person</InputLabel>
-                    <Select {...field} label="Delivery Person" value={field.value || ''}>
-                      {deliveryPersons.map((p) => (
-                        <MenuItem key={p.id} value={String(p.id)}>
-                          {p.firstname} {p.lastname ? p.lastname : ''} ({p.employeecode})
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
+                  <DeliveryTruckField trucks={deliveryTrucks} value={field.value || ''} onChange={field.onChange} />
                 )}
               />
             </Grid>

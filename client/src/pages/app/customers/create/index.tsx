@@ -1,8 +1,8 @@
 import { requirementOptions } from 'src/lib/requirements'
 import { GetServerSideProps } from 'next/types'
-import { format } from 'date-fns'
 import CustomerForm from '../CustomerForm'
 import prisma from 'src/lib/prisma'
+import { DeliveryTruck, listTrucks } from 'src/lib/delivery-trucks'
 
 type FormValues = {
   firstname: string
@@ -22,7 +22,7 @@ type FormValues = {
   addressoffice: string
   depositamount: string
   requirement: string
-  delivery_person: string
+  truckid: string
   reqbottles: string
   tax: string
 }
@@ -32,14 +32,7 @@ type CustomerFormPageProps = {
   customerTypes: { id: number; customertype: string }[]
   pickrequirement: { id: number; requirement: string }[]
   paymentmode: { id: number; paymentmode: string }[]
-  deliveryPersons: {
-    id: number
-    empid: number
-    employeecode: string
-    firstname: string
-    middlename: string
-    lastname: string
-  }[]
+  deliveryTrucks: DeliveryTruck[]
   deliveryAreas: { id: number; deliveryarea: string }[]
 }
 
@@ -48,7 +41,7 @@ const CustomerFormPage = ({
   customerTypes,
   pickrequirement,
   paymentmode,
-  deliveryPersons,
+  deliveryTrucks,
   deliveryAreas
 }: CustomerFormPageProps) => {
 
@@ -60,7 +53,7 @@ const CustomerFormPage = ({
         customerTypes={customerTypes}
         pickrequirement={pickrequirement}
         paymentmode={paymentmode}
-        deliveryPersons={deliveryPersons}
+        deliveryTrucks={deliveryTrucks}
         deliveryAreas={deliveryAreas}
       />
     </div>
@@ -88,7 +81,7 @@ export const getServerSideProps: GetServerSideProps<CustomerFormPageProps> = asy
       addressoffice: '',
       depositamount: '',
       requirement: '',
-      delivery_person: '',
+      truckid: '',
       reqbottles: '',
       tax: ''
     }
@@ -96,7 +89,7 @@ export const getServerSideProps: GetServerSideProps<CustomerFormPageProps> = asy
     const [
       customerTypes,
       pickrequirement,
-      deliveryPersons,
+      deliveryTrucks,
       paymentmode,
       deliveryAreas
     ] = await Promise.all([
@@ -110,9 +103,9 @@ export const getServerSideProps: GetServerSideProps<CustomerFormPageProps> = asy
           console.error('Error loading requirements:', err)
           return []
         }),
-      prisma.employee_personal.findMany()
+      listTrucks()
         .catch(err => {
-          console.error('Error loading delivery persons:', err)
+          console.error('Error loading delivery trucks:', err)
           return []
         }),
       // Coupons are no longer sold (client, 11 Nov 2026), so Coupon is not offered.
@@ -126,27 +119,13 @@ export const getServerSideProps: GetServerSideProps<CustomerFormPageProps> = asy
     ])
 
 
-    const serializeDate = (date: Date | null) => (date ? format(new Date(date), 'yyyy-MM-dd') : null)
-
-    const serializedDeliveryPersons = deliveryPersons.map(person => ({
-      id: person.id,
-      empid: person.empid,
-      employeecode: person.employeecode,
-      firstname: person.firstname,
-      middlename: person.middlename,
-      lastname: person.lastname,
-      doj: serializeDate(person.doj),
-      salarypaydate: serializeDate(person.salarypaydate),
-      dob: serializeDate(person.dob)
-    }))
-
     return {
       props: {
         customerData,
         customerTypes,
         pickrequirement: requirementOptions(pickrequirement),
         paymentmode,
-        deliveryPersons: serializedDeliveryPersons,
+        deliveryTrucks,
         deliveryAreas
       }
     }

@@ -590,6 +590,10 @@ const prodNavItems :  VerticalNavItemsType = [
       {
         title: 'New Customers',
         path: '/app/newcustomers'
+      },
+      {
+        title: 'Customers by Truck',
+        path: '/app/customersbytruck'
       }
     ]
   },

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { CircularProgress, Box, Typography, Button } from '@mui/material';
 import EditCustomerForm from 'src/pages/app/customers/EditCustomerForm';
+import type { DeliveryTruck } from 'src/lib/delivery-trucks';
 import type { DeliveryDayKey } from 'src/lib/delivery-days';
 
 export type FormValues = {
@@ -23,7 +24,7 @@ export type FormValues = {
   addressoffice: string;
   depositamount: string;
   requirement: string;
-  delivery_person: string;
+  truckid: string;
   reqbottles: string;
   tax: string;
   customerid: string;
@@ -34,19 +35,14 @@ export type FormValues = {
   deliverydays: DeliveryDayKey[];
 };
 
-export type CustomerDataFromServer = Omit<FormValues, 'delivery_person'> & {
-  delivery_person: { empid: string | null; firstname: string | null; lastname: string | null } | null;
-};
+export type CustomerDataFromServer = FormValues;
 
 type EditPayload = {
   customerData: CustomerDataFromServer;
   customerTypes: { id: number; customertype: string }[];
   pickrequirement: { id: number; requirement: string }[];
   paymentmode: { id: number; paymentmode: string; requirement: string }[];
-  employee: {
-    lastname: string; id: number; empid: string; employeecode: string; firstname: string; middlename: string;
-    doj: string | null; salarypaydate: string | null; dob: string | null;
-  }[];
+  deliveryTrucks: DeliveryTruck[];
   deliveryAreas: { id: number; deliveryarea: string }[];
 };
 
@@ -109,7 +105,7 @@ const EditCustomerPage = () => {
       customerTypes={data.customerTypes}
       pickrequirement={data.pickrequirement}
       paymentmode={data.paymentmode}
-      deliveryPersons={data.employee}
+      deliveryTrucks={data.deliveryTrucks}
       deliveryAreas={data.deliveryAreas}
     />
   );

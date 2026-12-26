@@ -1,7 +1,7 @@
 import { requirementOptions } from 'src/lib/requirements'
 import type { NextApiRequest, NextApiResponse } from 'next/types';
 import prisma from 'src/lib/prisma';
-import { serializeDate } from 'src/@core/utils/date';
+import { listTrucks } from 'src/lib/delivery-trucks';
 import { deliveryDaysFromRows } from 'src/lib/delivery-days';
 
 type CustomerRow = {
@@ -24,7 +24,6 @@ type CustomerRow = {
   addressoffice: string | null;
   depositamount: number | null;
   requirement: string | null;
-  delivery_person: any;
   reqbottles: number | null;
   tax: number | null;
   rate_per_bottle: number | null;
@@ -50,9 +49,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       customerTypes,
       pickrequirement,
       paymentmode,
-      employee,
+      deliveryTrucks,
       deliveryAreas,
-      scheduleRows
+      scheduleRows,
+      customerTruck
     ] = await Promise.all([
       prisma.$queryRaw<CustomerRow[]>`
         SELECT
@@ -75,20 +75,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           c.addressoffice,
           c.depositamount,
           c.requirement,
-          c.delivery_person,
           c.reqbottles,
           c.tax,
           c.rate_per_bottle,
           c.istaxable,
           c.isdepositvoucherdone,
-          c.gender,
-          json_build_object(
-            'empid', ep.empid::TEXT,
-            'firstname', ep.firstname,
-            'lastname', ep.lastname
-          ) AS delivery_person_obj
+          c.gender
         FROM customer c
-        LEFT JOIN employee_personal ep ON c.delivery_person = ep.empid
         WHERE c.customerid = ${Number(id)} AND (c.isdeleted IS DISTINCT FROM TRUE)
         LIMIT 1
       `,
@@ -96,12 +89,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       prisma.pick_requirement.findMany({ select: { id: true, requirement: true } }),
       // Coupons are no longer sold (client, 11 Nov 2026), so Coupon is not offered.
       prisma.pick_paymentmode.findMany({ where: { NOT: { paymentmode: 'Coupon' } }, select: { id: true, paymentmode: true } }),
-      prisma.employee_personal.findMany({
-        select: { id: true, empid: true, employeecode: true, firstname: true, middlename: true, lastname: true, doj: true, salarypaydate: true, dob: true }
-      }),
+      listTrucks(),
       prisma.pick_deliveryarea.findMany({ select: { id: true, deliveryarea: true } }),
       // customer_schedule is keyed by the customer number, like the rest of the RMS tables.
-      prisma.customer_schedule.findMany({ where: { customerid: Number(id) } })
+      prisma.customer_schedule.findMany({ where: { customerid: Number(id) } }),
+      prisma.customer_trucks.findUnique({ where: { customerid: Number(id) } })
     ]);
 
     if (!customerData || customerData.length === 0) {
@@ -109,14 +101,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     const customer = customerData[0];
-
-    const serializedEmployee = employee.map(emp => ({
-      ...emp,
-      empid: emp.empid ? emp.empid.toString() : '',
-      doj: serializeDate(emp.doj),
-      salarypaydate: serializeDate(emp.salarypaydate),
-      dob: serializeDate(emp.dob),
-    }));
 
     const serializedPaymentMode = paymentmode.map(pm => ({
       ...pm,
@@ -140,7 +124,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       depositamount: customer.depositamount?.toString() || '',
       tax: customer.tax?.toString() || '',
       rate_per_bottle: customer.rate_per_bottle?.toString() || '',
-      delivery_person: (customer as any).delivery_person_obj,
+      truckid: customerTruck?.truckid.toString() || '',
       dateofbirth: formatDate(customer.dateofbirth),
       datefirstcontacted: formatDate(customer.datefirstcontacted),
       deliverydate: formatDate(customer.deliverydate),
@@ -155,7 +139,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       customerTypes,
       pickrequirement: requirementOptions(pickrequirement, customer.requirement),
       paymentmode: serializedPaymentMode,
-      employee: serializedEmployee,
+      deliveryTrucks,
       deliveryAreas,
     });
   } catch (error: any) {

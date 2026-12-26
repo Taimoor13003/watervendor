@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next/types'
 import prisma from 'src/lib/prisma'
 import { parseDeliveryDays, saveDeliveryDays } from 'src/lib/delivery-days'
+import { parseTruckId, saveCustomerTruck } from 'src/lib/delivery-trucks'
 
 export default async function handler(
   req: NextApiRequest,
@@ -31,6 +32,8 @@ export default async function handler(
       notes,
       // client-only helper object, not a DB column
       delivery_person_obj,
+      // saved to customer_trucks below, not a customer column
+      truckid,
       // saved to customer_schedule below, not a customer column
       deliverydays,
       ...restData
@@ -49,7 +52,8 @@ export default async function handler(
         data: {
           ...restData,
           notes: notes === null ? '' : notes, // Explicitly convert null to empty string
-          delivery_person: toNumberOrNull(delivery_person),
+          // No longer on the form: what the RMS import holds is left as it is.
+          delivery_person: delivery_person === undefined ? undefined : toNumberOrNull(delivery_person),
           reqbottles: toNumberOrNull(reqbottles),
           depositamount: toNumberOrNull(depositamount),
           // A percentage such as 10.50: kept to 2 decimals.
@@ -66,6 +70,10 @@ export default async function handler(
       // Delivery days are only changed when the form sends them.
       if (deliverydays !== undefined && customer.customerid !== null) {
         await saveDeliveryDays(tx, customer.customerid, parseDeliveryDays(deliverydays))
+      }
+
+      if (truckid !== undefined && customer.customerid !== null) {
+        await saveCustomerTruck(tx, customer.customerid, parseTruckId(truckid))
       }
 
       return customer
