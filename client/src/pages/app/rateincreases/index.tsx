@@ -258,7 +258,7 @@ const RateIncreasesPage = () => {
                     <TableCell>Old → New</TableCell>
                     <TableCell>Time Since</TableCell>
                     <TableCell>Increase Before That</TableCell>
-                    <TableCell>Last Order</TableCell>
+                    <TableCell>First Order</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -283,7 +283,7 @@ const RateIncreasesPage = () => {
                         </TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{timeSince(row)}</TableCell>
                         <TableCell>{row.previousIncrease ? formatDisplayDate(row.previousIncrease.date) : '-'}</TableCell>
-                        <TableCell>{formatDisplayDate(row.lastOrder, '-')}</TableCell>
+                        <TableCell>{formatDisplayDate(row.firstOrder, '-')}</TableCell>
                       </TableRow>
                     )
                   })}
